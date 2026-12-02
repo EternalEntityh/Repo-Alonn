@@ -584,7 +584,68 @@ main{
 .field-input::placeholder{ color: var(--text-faint); }
 .field-input:hover{ border-color: var(--line-hi); }
 .field-input:focus-visible{ outline: none; border-color: var(--silver-2); }
-.search{ flex: 1 1 240px; max-width: 360px; }
+.searchwrap{ position: relative; flex: 1 1 240px; max-width: 360px; }
+.searchwrap .search{ width: 100%; max-width: none; }
+
+/* Historial de búsqueda */
+.hist{
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max(100%, 330px);
+  max-width: calc(100vw - 2 * clamp(20px, 4vw, 56px));   /* nunca se sale del ancho de la barra */
+  z-index: 30;
+  padding: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--line-hi);
+  border-radius: 3px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+  animation: histIn var(--t-fast) var(--ease);
+}
+@keyframes histIn{ from{ opacity: 0; transform: translateY(-4px); } to{ opacity: 1; transform: none; } }
+.hist__head{
+  padding: 8px 10px 6px;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.hist__list{ list-style: none; margin: 0; padding: 0; }
+.hist__row{ display: flex; align-items: center; border-radius: 2px; }
+.hist__row:hover, .hist__row:focus-within{ background: var(--glass-hi); }
+.hist__use{
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px;
+  font-family: var(--f-body); font-size: 13px;
+  color: var(--text-dim);
+  text-align: left;
+  background: none; border: 0; border-radius: 2px;
+  cursor: pointer;
+}
+.hist__use svg{ flex: none; width: 14px; height: 14px; opacity: .6; }
+.hist__use span{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist__row:hover .hist__use, .hist__use:focus-visible{ color: var(--text); }
+.hist__use:focus-visible{ outline: 2px solid var(--silver-2); outline-offset: -2px; }
+.hist__del{
+  flex: none; width: 38px; height: 38px;
+  font-size: 12px; line-height: 1;
+  color: var(--text-faint);
+  background: none; border: 0; border-radius: 2px;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease);
+}
+.hist__del:hover{ color: var(--text); }
+.hist__foot{
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 4px; padding: 8px 10px 4px;
+  border-top: 1px solid var(--line);
+  font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .03em;
+  color: var(--text-faint);
+}
+.hist__foot .linkbtn{ font-size: 11.5px; padding: 2px; white-space: nowrap; }
+.hist__foot-l{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 select.field-input{ cursor: pointer; padding-right: 8px; }
 
 .linkbtn{
@@ -902,7 +963,7 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   .rail{ scroll-margin-top: 128px; }
   .chips{ flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chips::-webkit-scrollbar{ display: none; }
-  .search{ max-width: none; }
+  .searchwrap{ max-width: none; }
   .topbar{ gap: var(--gap-m); flex-wrap: wrap; }
   .topbar__nav{ order: 3; flex: 1 0 100%; }   /* antes: flex:1 ignoraba el 100% y el nav quedaba aplastado en una sola fila */
   .topbar__stats{ order: 2; margin-left: auto; }
@@ -952,7 +1013,17 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 
   <section class="toolbar" aria-label="Buscar y filtrar">
     <div class="toolbar__row">
-      <input class="field-input search" id="q" type="search" placeholder="Buscar título…   ( / )" autocomplete="off" aria-label="Buscar título">
+      <div class="searchwrap">
+        <input class="field-input search" id="q" type="search" placeholder="Buscar título…   ( / )" autocomplete="off" aria-label="Buscar título" aria-controls="hist" aria-expanded="false" aria-haspopup="true">
+        <div class="hist" id="hist" hidden role="group" aria-label="Historial de búsqueda">
+          <p class="hist__head">Búsquedas recientes</p>
+          <ul class="hist__list" id="histList"></ul>
+          <div class="hist__foot">
+            <span class="hist__foot-l"><span id="histWhere"></span><button class="linkbtn" type="button" id="histLogin">Entrar</button></span>
+            <button class="linkbtn" type="button" id="histClear">Borrar todo</button>
+          </div>
+        </div>
+      </div>
       <select class="field-input" id="fGenre" aria-label="Género"></select>
       <select class="field-input" id="fSort" aria-label="Ordenar por"></select>
       <span class="toolbar__spacer"></span>
@@ -2852,6 +2923,7 @@ function applyFilters(keepScroll){
   });
 
   $("#empty").hidden = shown > 0;
+  LAST_SHOWN = shown;
 }
 
 function syncChips(){
@@ -2868,6 +2940,221 @@ function resetFilters(){
   syncChips();
   applyFilters();
 }
+
+/* ==========================================================================
+   Historial de búsqueda
+   · Sin sesión: se guarda solo en este navegador (localStorage).
+   · Con sesión: además se sube a la cuenta (documento users/{uid}, campo "busquedas"),
+     así que aparece en todos tus dispositivos. Al entrar se mezcla con lo local.
+   · Cada entrada lleva su fecha; gana la más reciente. Quitar una entrada deja una lápida
+     y "Borrar todo" guarda una marca de tiempo, para que lo borrado no reaparezca al sincronizar.
+   · Solo se guarda una búsqueda cuando "se asienta": Enter, salir del campo, 1,8 s sin
+     teclear o elegir una del historial; y solo si encontró algo.
+   ========================================================================== */
+let LAST_SHOWN = 0;                                  // resultados de la última búsqueda aplicada
+
+const Hist = (() => {
+  const KEY = "vestigios:busquedas:v1";
+  const SHOW = 8, KEEP = 40, MAXLEN = 60, MINLEN = 2, IDLE = 1800;
+  const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.2 1.4"/></svg>';
+
+  let H = { items: {}, cleared: 0 };
+  const ui = {};
+  let open = false, idleT = 0, syncQuery = () => {};
+
+  /* ---------- datos ---------- */
+  function hash(str){                                // cyrb53: clave corta y estable por búsqueda
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++){
+      const c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  const norm  = (q) => String(q == null ? "" : q).replace(/\s+/g, " ").trim().slice(0, MAXLEN);
+  const keyOf = (q) => "h" + hash(fold(norm(q)));
+
+  function clean(raw){                               // lo que venga de fuera se valida
+    const out = { items: {}, cleared: 0 };
+    if (!raw || typeof raw !== "object") return out;
+    if (typeof raw.cleared === "number" && isFinite(raw.cleared)) out.cleared = raw.cleared;
+    const src = raw.items && typeof raw.items === "object" ? raw.items : {};
+    Object.values(src).forEach(e => {
+      if (!e || typeof e.q !== "string" || typeof e.t !== "number" || !isFinite(e.t)) return;
+      const q = norm(e.q);
+      if (!q) return;
+      out.items[keyOf(q)] = e.del === true ? { q, t: e.t, del: true } : { q, t: e.t };
+    });
+    return out;
+  }
+  function trim(){                                   // lo anterior al último "borrar todo" se va; se conservan las 40 más recientes
+    const rows = Object.entries(H.items).filter(([, e]) => e.t > H.cleared).sort((a, b) => b[1].t - a[1].t).slice(0, KEEP);
+    H.items = Object.fromEntries(rows);
+  }
+  function load(){
+    try{ H = clean(JSON.parse(localStorage.getItem(KEY))); trim(); }
+    catch(e){ H = { items: {}, cleared: 0 }; }
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(H)); }catch(e){} }
+  function changed(){
+    save();
+    window.dispatchEvent(new Event("vestigios:histchanged"));   // la nube se entera (ver módulo de login)
+    render();
+  }
+  const list = () => Object.values(H.items).filter(e => !e.del).sort((a, b) => b.t - a.t);
+
+  function add(q){
+    const n = norm(q), f = fold(n);
+    if (f.length < MINLEN) return;
+    const now = Date.now(), k = keyOf(n), cur = H.items[k];
+    if (cur && !cur.del && now - cur.t < 3000) return;                 // ya está justo ahora
+    // mientras se escribe, "nar" → "naruto" reemplaza a la versión a medias
+    Object.entries(H.items).forEach(([key, e]) => {
+      const ef = fold(e.q);
+      if (!e.del && now - e.t < 60000 && ef !== f && f.startsWith(ef)) H.items[key] = { q: e.q, t: now, del: true };
+    });
+    H.items[k] = { q: n, t: now };
+    trim(); changed();
+  }
+  function remove(q){
+    const n = norm(q);
+    if (!n) return;
+    H.items[keyOf(n)] = { q: n, t: Date.now(), del: true };
+    trim(); changed();
+  }
+  function clearAll(){ H = { items: {}, cleared: Date.now() }; changed(); }
+  function reset(){ H = { items: {}, cleared: 0 }; save(); render(); }   // otra cuenta usó este navegador: solo local, no se sube
+  function merge(raw){
+    const r = clean(raw);
+    let n = 0;
+    if (r.cleared > H.cleared){ H.cleared = r.cleared; n++; }
+    Object.entries(r.items).forEach(([k, e]) => {
+      const cur = H.items[k];
+      if (!cur || e.t > cur.t){ H.items[k] = e; n++; }
+    });
+    trim();
+    if (n){ save(); render(); }
+    return n;
+  }
+
+  /* ---------- guardar cuando la búsqueda se asienta ---------- */
+  function commit(){
+    clearTimeout(idleT);
+    syncQuery();
+    const q = norm(ui.input.value);
+    if (q && LAST_SHOWN > 0) add(q);
+  }
+
+  /* ---------- panel ---------- */
+  function matches(){
+    const v = fold(norm(ui.input.value));
+    return list().filter(e => !v || (fold(e.q).includes(v) && fold(e.q) !== v)).slice(0, SHOW);
+  }
+  function render(){
+    if (!ui.panel) return;
+    const rows = matches();
+    const show = open && rows.length > 0;
+    ui.panel.hidden = !show;
+    ui.input.setAttribute("aria-expanded", show ? "true" : "false");
+    if (!show) return;
+
+    ui.list.replaceChildren(...rows.map(e => {
+      const li = document.createElement("li");
+      li.className = "hist__row";
+      const use = document.createElement("button");
+      use.type = "button"; use.className = "hist__use"; use.dataset.q = e.q;
+      use.insertAdjacentHTML("afterbegin", ICON);
+      const txt = document.createElement("span"); txt.textContent = e.q;
+      use.append(txt);
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "hist__del"; del.dataset.q = e.q; del.tabIndex = -1;
+      del.setAttribute("aria-label", "Quitar «" + e.q + "» del historial");
+      del.textContent = "✕";
+      li.append(use, del);
+      return li;
+    }));
+
+    const user = window.vestigiosUser;
+    ui.where.textContent = user ? "Se guarda en tu cuenta" : "Solo en este navegador";
+    ui.login.hidden = !!user;
+  }
+  const setOpen = (v) => { open = v; render(); };
+
+  function pick(q){
+    clearTimeout(idleT);
+    ui.input.value = q;
+    syncQuery();
+    add(q);
+    setOpen(false);
+    ui.input.focus();
+  }
+
+  function uses(){ return [...ui.list.querySelectorAll(".hist__use")]; }
+
+  function init(opts){
+    syncQuery = opts.syncQuery;
+    ui.input = $("#q");
+    ui.wrap  = ui.input.closest(".searchwrap");
+    ui.panel = $("#hist");
+    ui.list  = $("#histList");
+    ui.where = $("#histWhere");
+    ui.login = $("#histLogin");
+
+    ui.input.addEventListener("focus", () => setOpen(true));
+    ui.input.addEventListener("input", () => {
+      open = true; render();
+      clearTimeout(idleT); idleT = setTimeout(commit, IDLE);
+    });
+    ui.input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter"){ commit(); setOpen(false); }
+      else if (e.key === "Escape" && open && !ui.panel.hidden){ e.preventDefault(); setOpen(false); }   // sin esto el navegador vacía el campo
+      else if (e.key === "ArrowDown"){
+        if (!open || ui.panel.hidden){ open = true; render(); }
+        const first = uses()[0];
+        if (first){ e.preventDefault(); first.focus(); }
+      }
+    });
+
+    // el panel no le quita el foco al campo al hacer clic (así el clic no lo cierra antes de tiempo)
+    ui.panel.addEventListener("mousedown", (e) => e.preventDefault());
+    ui.panel.addEventListener("click", (e) => {
+      const use = e.target.closest(".hist__use"), del = e.target.closest(".hist__del");
+      if (use) pick(use.dataset.q);
+      else if (del){ remove(del.dataset.q); ui.input.focus(); }
+      else if (e.target.closest("#histClear")){ clearAll(); toast("Historial de búsqueda borrado"); ui.input.focus(); }
+      else if (e.target.closest("#histLogin")){ setOpen(false); window.dispatchEvent(new Event("vestigios:openlogin")); }
+    });
+    ui.panel.addEventListener("keydown", (e) => {
+      const btn = e.target.closest(".hist__use");
+      if (!btn) return;
+      const all = uses(), i = all.indexOf(btn);
+      if (e.key === "ArrowDown"){ e.preventDefault(); (all[i + 1] || all[0]).focus(); }
+      else if (e.key === "ArrowUp"){ e.preventDefault(); (i > 0 ? all[i - 1] : ui.input).focus(); }
+      else if (e.key === "Escape"){ e.preventDefault(); ui.input.focus(); setOpen(false); }
+      else if (e.key === "Delete" || e.key === "Backspace"){
+        e.preventDefault();
+        const next = all[i + 1] || all[i - 1];
+        remove(btn.dataset.q);
+        const target = next ? uses().find(b => b.dataset.q === next.dataset.q) : null;
+        (target || ui.input).focus();                      // sigue en la lista; si no queda nada, vuelve al campo
+      }
+    });
+
+    // al salir del bloque (Tab o clic fuera) se guarda lo buscado y se cierra el panel
+    ui.wrap.addEventListener("focusout", () => {
+      setTimeout(() => { if (!ui.wrap.contains(document.activeElement)){ commit(); setOpen(false); } }, 120);
+    });
+    window.addEventListener("vestigios:auth", render);
+    render();
+  }
+
+  load();
+  window.vestigiosHistory = { get: () => JSON.parse(JSON.stringify(H)), merge, reset };
+  return { init };
+})();
 
 function buildToolbar(){
   const chips = $("#chips");
@@ -2907,10 +3194,13 @@ function buildToolbar(){
   sSel.addEventListener("change", () => { F.sort = sSel.value; applyFilters(); });
 
   let t = 0;
-  $("#q").addEventListener("input", (e) => {
+  const syncQuery = () => {                      // aplica ya lo escrito (también lo usa el historial al guardar)
     clearTimeout(t);
-    t = setTimeout(() => { F.q = e.target.value; applyFilters(); }, 120);
-  });
+    const v = $("#q").value;
+    if (F.q !== v){ F.q = v; applyFilters(); }
+  };
+  $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(syncQuery, 120); });
+  Hist.init({ syncQuery });
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !modalOpen){
       e.preventDefault();
@@ -3616,6 +3906,8 @@ const Cloud = (() => {
   const note = (t) => { const n = document.getElementById("syncNote"); if (n) n.textContent = t; };
   const prog = () => window.vestigiosProgress;
   let L = null, lib = null, ref = null, unsub = null, uid = null, timer = 0, pushed = {};
+  let hPushed = {}, hCleared = 0, hTimer = 0;       // historial de búsqueda: lo ya subido (clave → fecha) y la última marca de "borrar todo"
+  const hist = () => window.vestigiosHistory;
 
   function why(err){
     return err && err.code === "permission-denied"
@@ -3645,10 +3937,39 @@ const Cloud = (() => {
     }
   }
 
+  async function pushHist(){
+    const h = hist();
+    if (!h || !ref || !uid) return;
+    const cur = h.get();
+    const set = {}, gone = [];
+    for (const [k, e] of Object.entries(cur.items)) if (e.t > (hPushed[k] || 0)) set[k] = e;
+    for (const k of Object.keys(hPushed)) if (!cur.items[k]) gone.push(k);       // recortadas o borradas con "borrar todo"
+    const sendCleared = cur.cleared > hCleared;
+    if (!Object.keys(set).length && !gone.length && !sendCleared) return;
+
+    const items = {}, paths = [];
+    for (const [k, e] of Object.entries(set)){ items[k] = e; paths.push(new L.FieldPath("busquedas", "items", k)); }
+    for (const k of gone){ items[k] = L.deleteField(); paths.push(new L.FieldPath("busquedas", "items", k)); }
+    const busquedas = { items };
+    if (sendCleared){ busquedas.cleared = cur.cleared; paths.push(new L.FieldPath("busquedas", "cleared")); }
+
+    const myUid = uid, backup = { p: Object.assign({}, hPushed), c: hCleared };
+    Object.entries(set).forEach(([k, e]) => { hPushed[k] = e.t; });
+    gone.forEach(k => { delete hPushed[k]; });
+    if (sendCleared) hCleared = cur.cleared;
+    try{
+      await L.setDoc(ref, { busquedas }, { mergeFields: paths });
+    }catch(err){
+      console.error("[VESTIGIOS] firestore (historial):", err);
+      if (uid !== myUid) return;
+      hPushed = backup.p; hCleared = backup.c;                                   // se reintenta en el próximo cambio
+    }
+  }
+
   async function setUser(user){
     if (unsub){ unsub(); unsub = null; }
-    clearTimeout(timer);
-    ref = null; uid = null; pushed = {};
+    clearTimeout(timer); clearTimeout(hTimer);
+    ref = null; uid = null; pushed = {}; hPushed = {}; hCleared = 0;
     if (!user){ note(GUEST); return; }
     const myUid = user.uid;
     uid = myUid;
@@ -3662,7 +3983,7 @@ const Cloud = (() => {
       if (uid !== myUid) return;
       let before = null;
       try{ before = localStorage.getItem(KEY); localStorage.setItem(KEY, myUid); }catch(e){}
-      if (before && before !== myUid) p.clear();           // otra cuenta usó este navegador: no mezclar
+      if (before && before !== myUid){ p.clear(); const h0 = hist(); if (h0) h0.reset(); }   // otra cuenta usó este navegador: no mezclar
       ref = L.doc(L.getFirestore(fb.app), "users", myUid);
       unsub = L.onSnapshot(ref, (snap) => {
         if (uid !== myUid) return;
@@ -3670,8 +3991,16 @@ const Cloud = (() => {
         const remote = (snap.exists() && snap.data().progreso) || {};
         p.merge(remote);
         for (const [id, r] of Object.entries(remote)) pushed[id] = Math.max(pushed[id] || 0, (r && r.updated) || 0);
+        const h = hist();
+        if (h){
+          const hr = (snap.exists() && snap.data().busquedas) || {};
+          h.merge(hr);
+          if (typeof hr.cleared === "number") hCleared = Math.max(hCleared, hr.cleared);
+          for (const [k, e] of Object.entries(hr.items || {})) if (e && typeof e.t === "number") hPushed[k] = Math.max(hPushed[k] || 0, e.t);
+        }
         note("Guardado en tu cuenta");
         push();
+        pushHist();
       }, (err) => {
         console.error("[VESTIGIOS] firestore:", err);
         if (uid === myUid) note(why(err));
@@ -3688,13 +4017,19 @@ const Cloud = (() => {
     clearTimeout(timer);
     timer = setTimeout(push, 700);
   });
-  window.addEventListener("pagehide", () => { clearTimeout(timer); push(); });
+  window.addEventListener("pagehide", () => { clearTimeout(timer); push(); clearTimeout(hTimer); pushHist(); });
+  window.addEventListener("vestigios:histchanged", () => {
+    if (!ref) return;
+    clearTimeout(hTimer);
+    hTimer = setTimeout(pushHist, 700);
+  });
 
   return { setUser };
 })();
 
 /* ---------- arranque ---------- */
 async function start(){
+  window.addEventListener("vestigios:openlogin", openLogin);   // "Entrar" desde el historial de búsqueda
   setMode("login");
   renderAuth(null);
 
