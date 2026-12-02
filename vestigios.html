@@ -2092,8 +2092,8 @@ const NUEVAS3 = {
     ...ob("Fantasía", [
       ["Nanatsu no Taizai", 2012], ["Mashle", 2020], ["Undead Unluck", 2020],
       ["Mahoutsukai no Yome (The Ancient Magus' Bride)", 2013], ["Shangri-La Frontier", 2020],
-      ["Youjo Senki", 2016], ["Log Horizon", 2011], ["Hataraku Maou-sama!", 2012],
-      ["No Game No Life", 2012], ["Saint Seiya", 1986], ["Zatch Bell!", 2001],
+      ["Youjo Senki", 2016], ["Hataraku Maou-sama!", 2012],
+      ["Saint Seiya", 1986], ["Zatch Bell!", 2001],
       ["Inuyasha", 1996], ["Yu-Gi-Oh!", 1996], ["Bastard!!", 1988], ["Pandora Hearts", 2006],
       ["Kobayashi-san Chi no Maid Dragon", 2013], ["Sword Art Online", 2010],
     ]),
@@ -2154,7 +2154,7 @@ const NUEVAS3 = {
       ["Major", 1994], ["Medalist", 2020],
     ]),
     ...ob("Histórico", [
-      ["Lone Wolf and Cub", 1970], ["Peacemaker Kurogane", 2003],
+      ["Lone Wolf and Cub", 1970],
     ]),
   ],
 
@@ -2360,10 +2360,24 @@ const NUEVAS6 = {
   ],
 };
 
+/* PARCHE-VESTIGIOS-7 · novelas nuevas. Todo entra como "Pendiente". */
+const NUEVAS7 = {
+  novela: [
+    ...ob("Drama", [
+      ["El maestro de la espada sashimi de la academia"],
+    ]),
+    ...ob("Fantasía", [
+      ["Punto de Vista del Autor"],
+      ["Copiando Habilidades Con Afinidad"],
+      ["No Game No Life", 2012],
+    ]),
+  ],
+};
+
 /* Mezcla sin repetir: compara el título normalizado dentro de cada categoría */
 (function mergeNuevas(){
   const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  Object.entries(NUEVAS).concat(Object.entries(NUEVAS2), Object.entries(NUEVAS3), Object.entries(NUEVAS4), Object.entries(NUEVAS5), Object.entries(NUEVAS6)).forEach(([cat, list]) => {
+  Object.entries(NUEVAS).concat(Object.entries(NUEVAS2), Object.entries(NUEVAS3), Object.entries(NUEVAS4), Object.entries(NUEVAS5), Object.entries(NUEVAS6), Object.entries(NUEVAS7)).forEach(([cat, list]) => {
     if (!DATA[cat]) return;
     const seen = new Set(DATA[cat].items.map(i => norm(i.title)));
     list.forEach(it => {
