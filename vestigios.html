@@ -2331,10 +2331,39 @@ const NUEVAS5 = {
   ],
 };
 
+/* PARCHE-VESTIGIOS-6 · manhwas nuevos + más versiones de Gunnm (OVA y manga) y Rainbow (anime). Todo entra como "Pendiente". */
+const NUEVAS6 = {
+  anime: [
+    ...eps("Ciencia ficción", [
+      ["GUNNM Battle Angel Alita Hyper Future Vision", 2, 1993, OVA],
+    ]),
+    ...eps("Drama", [
+      ["RAINBOW - The Seven From Block 2, Cell 6", 26, 2010],
+    ]),
+  ],
+  manga: [
+    ...ob("Ciencia ficción", [
+      ["Gunnm Mars Chronicle", 2014],
+    ]),
+  ],
+  manhwa: [
+    ...ob("Aventura", [
+      ["Obtuve una Galería en la Naturaleza"],
+    ]),
+    ...ob("Fantasía", [
+      ["El Villano loco recupera la cordura"],
+      ["El regresor y la Santa ciega"],
+    ]),
+    ...ob("Romance", [
+      ["Tú, mi única excepción"],
+    ]),
+  ],
+};
+
 /* Mezcla sin repetir: compara el título normalizado dentro de cada categoría */
 (function mergeNuevas(){
   const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  Object.entries(NUEVAS).concat(Object.entries(NUEVAS2), Object.entries(NUEVAS3), Object.entries(NUEVAS4), Object.entries(NUEVAS5)).forEach(([cat, list]) => {
+  Object.entries(NUEVAS).concat(Object.entries(NUEVAS2), Object.entries(NUEVAS3), Object.entries(NUEVAS4), Object.entries(NUEVAS5), Object.entries(NUEVAS6)).forEach(([cat, list]) => {
     if (!DATA[cat]) return;
     const seen = new Set(DATA[cat].items.map(i => norm(i.title)));
     list.forEach(it => {
