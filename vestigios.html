@@ -2420,18 +2420,12 @@ const NUEVAS5 = {
   ],
 };
 
-/* PARCHE-VESTIGIOS-6 · manhwas nuevos + más versiones de Gunnm (OVA y manga) y Rainbow (anime). Todo entra como "Pendiente". */
+/* PARCHE-VESTIGIOS-6 · manhwas nuevos + más versiones de Gunnm (manga). Todo entra como "Pendiente".
+   Gunnm Hyper Future Vision y Rainbow son MANGAS (no animes); Rainbow ya existe en Mangas como "Rainbow: Nisha Rokubou no Shichinin". */
 const NUEVAS6 = {
-  anime: [
-    ...eps("Ciencia ficción", [
-      ["GUNNM Battle Angel Alita Hyper Future Vision", 2, 1993, OVA],
-    ]),
-    ...eps("Drama", [
-      ["RAINBOW - The Seven From Block 2, Cell 6", 26, 2010],
-    ]),
-  ],
   manga: [
     ...ob("Ciencia ficción", [
+      ["GUNNM Battle Angel Alita Hyper Future Vision"],
       ["Gunnm Mars Chronicle", 2014],
     ]),
   ],
@@ -2449,7 +2443,7 @@ const NUEVAS6 = {
   ],
 };
 
-/* PARCHE-VESTIGIOS-7 · novelas nuevas. Todo entra como "Pendiente". */
+/* PARCHE-VESTIGIOS-7 · novelas y manhwas nuevos. Todo entra como "Pendiente". */
 const NUEVAS7 = {
   novela: [
     ...ob("Drama", [
@@ -2459,6 +2453,24 @@ const NUEVAS7 = {
       ["Punto de Vista del Autor"],
       ["Copiando Habilidades Con Afinidad"],
       ["No Game No Life", 2012],
+      ["Guía de Supervivencia de la Academia Extra"],
+    ]),
+  ],
+  manhwa: [
+    ...ob("Drama", [
+      ["Cómo me convertí en un hombre casado en otro mundo"],
+      ["La chica del chat aleatorio"],
+    ]),
+    ...ob("Acción", [
+      ["Solo Swordmaster"],
+    ]),
+    ...ob("Artes marciales", [
+      ["Transmision del Reino Demoniaco Del Demonio Celestial"],
+    ]),
+  ],
+  manga: [
+    ...ob("Acción", [
+      ["K-9: Keishichou Kouan-bu Kouan Dai-9-Ka Inou Taisaku Gakari", 2025],
     ]),
   ],
 };
