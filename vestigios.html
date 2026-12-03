@@ -651,6 +651,16 @@ main{
 .hist__foot #histClear{ color: var(--err); text-decoration-color: rgba(255, 157, 157, .45); }
 .hist__foot #histClear:hover, .hist__foot #histClear:focus-visible{ color: var(--err); text-decoration-color: var(--err); }
 .hist__foot-l{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Sugerencias en vivo: obras que coinciden con lo escrito (misma superficie oscura del historial) */
+.hist--wide{ width: max(100%, 420px); }
+#sugBox:not([hidden]) + #histBox{ margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, .16); }
+.sug__list{ max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
+.sug__use{ gap: 12px; padding: 7px 10px; }
+.sug__thumb{ flex: none; width: 30px; height: 42px; object-fit: cover; border-radius: 2px; background: #0e0e11; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+.sug__txt{ flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sug__sub{ font-size: 11.5px; font-weight: 400; color: var(--text-dim); }
+.sug__tag{ flex: none; max-width: 40%; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--silver); border: 1px solid rgba(255, 255, 255, .24); border-radius: 2px; padding: 2px 6px; }
+.sug__use mark{ background: none; color: #fff; font-weight: 700; text-decoration: underline; text-decoration-color: var(--silver-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 select.field-input{ cursor: pointer; padding-right: 8px; }
 
 .linkbtn{
@@ -1020,12 +1030,15 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
     <div class="toolbar__row">
       <div class="searchwrap">
         <input class="field-input search" id="q" type="search" placeholder="Buscar título…   ( / )" autocomplete="off" aria-label="Buscar título" aria-controls="hist" aria-expanded="false" aria-haspopup="true">
-        <div class="hist" id="hist" hidden role="group" aria-label="Historial de búsqueda">
+        <div class="hist" id="hist" hidden role="group" aria-label="Sugerencias e historial de búsqueda">
+          <div id="sugBox" hidden><p class="hist__head" id="sugHead">Obras</p><ul class="hist__list sug__list" id="sugList"></ul></div>
+          <div id="histBox">
           <p class="hist__head">Búsquedas recientes</p>
           <ul class="hist__list" id="histList"></ul>
           <div class="hist__foot">
             <span class="hist__foot-l"><span id="histWhere"></span><button class="linkbtn" type="button" id="histLogin">Entrar</button></span>
             <button class="linkbtn" type="button" id="histClear">Borrar todo</button>
+          </div>
           </div>
         </div>
       </div>
@@ -3054,17 +3067,93 @@ const Hist = (() => {
   }
 
   /* ---------- panel ---------- */
+  /* ---------- sugerencias en vivo: las obras que coinciden con lo que se va escribiendo ---------- */
+  const SUGMAX = 8;
+  function hl(el, text, tokens){                     // resalta lo escrito, sin distinguir tildes ni mayúsculas
+    let fs = "";
+    const map = [];
+    for (let i = 0; i < text.length; i++){
+      const f = fold(text[i]);
+      for (let u = 0; u < f.length; u++) map.push(i);
+      fs += f;
+    }
+    const on = new Array(text.length).fill(false);
+    tokens.forEach(t => {
+      if (!t) return;
+      for (let p = fs.indexOf(t); p > -1; p = fs.indexOf(t, p + t.length)) for (let k = p; k < p + t.length; k++) on[map[k]] = true;
+    });
+    for (let i = 0; i < text.length;){
+      let j = i;
+      while (j < text.length && on[j] === on[i]) j++;
+      const part = text.slice(i, j);
+      if (on[i]){ const m = document.createElement("mark"); m.textContent = part; el.append(m); }
+      else el.append(part);
+      i = j;
+    }
+  }
+  function suggestions(){                            // respeta los filtros activos, igual que los carriles
+    const f = fold(norm(ui.input.value));
+    if (!f) return { rows: [], total: 0, tokens: [] };
+    const tokens = f.split(" ");
+    const out = [];
+    ALL.forEach(it => {
+      const v = view(it);
+      if (F.status && (v.status || "Pendiente") !== F.status) return;
+      if (F.fav && !v.fav) return;
+      if (F.genre && it.genre !== F.genre) return;
+      const hay = v.notes ? it._fold + " " + fold(v.notes) : it._fold;
+      if (!tokens.every(t => hay.includes(t))) return;
+      const t = it._ft || (it._ft = fold(it.title));
+      const all = tokens.every(x => t.includes(x));
+      const rank = t.startsWith(f) ? 0 : all && t.split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(tokens[0])) ? 1 : all ? 2 : 3;
+      out.push({ it, rank });
+    });
+    out.sort((a, b) => a.rank - b.rank || azCompare(a.it.title, b.it.title));
+    return { rows: out.slice(0, SUGMAX).map(o => o.it), total: out.length, tokens };
+  }
+  function renderSugs(s){
+    ui.sugHead.textContent = s.total > s.rows.length ? `Obras · ${s.rows.length} de ${s.total} · Enter muestra todas` : `Obras · ${s.total}`;
+    ui.sugList.replaceChildren(...s.rows.map(it => {
+      const card = CARD_BY_ID.get(it.id);
+      const li = document.createElement("li");
+      li.className = "hist__row";
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "hist__use sug__use"; b.dataset.q = it.title; b.dataset.id = it.id;
+      const img = new Image();
+      img.className = "sug__thumb"; img.alt = ""; img.decoding = "async"; img.draggable = false;
+      img.src = card ? cardImg(card) : coverFor(it);
+      const txt = document.createElement("span"); txt.className = "sug__txt";
+      const ti = document.createElement("span"); hl(ti, it.title, s.tokens);
+      txt.append(ti);
+      const sub = [it.sub || it.genre, it.year].filter(Boolean).join(" · ");
+      if (sub){ const su = document.createElement("span"); su.className = "sug__sub"; su.textContent = sub; txt.append(su); }
+      const tag = document.createElement("span"); tag.className = "sug__tag"; tag.textContent = DATA[it.cat].label;
+      b.append(img, txt, tag);
+      li.append(b);
+      return li;
+    }));
+  }
+  function goTo(id){                                 // lleva la vista al carril de la obra elegida
+    const card = CARD_BY_ID.get(id);
+    if (!card || card.hidden) return;
+    requestAnimationFrame(() => card._rail.section.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   function matches(){
     const v = fold(norm(ui.input.value));
     return list().filter(e => !v || (fold(e.q).includes(v) && fold(e.q) !== v)).slice(0, SHOW);
   }
   function render(){
     if (!ui.panel) return;
-    const rows = matches();
-    const show = open && rows.length > 0;
+    const rows = matches(), sugs = suggestions();
+    const show = open && (rows.length > 0 || sugs.rows.length > 0);
     ui.panel.hidden = !show;
     ui.input.setAttribute("aria-expanded", show ? "true" : "false");
     if (!show) return;
+    ui.panel.classList.toggle("hist--wide", sugs.rows.length > 0);
+    ui.sugBox.hidden = !sugs.rows.length;
+    ui.histBox.hidden = !rows.length;
+    if (sugs.rows.length) renderSugs(sugs);
 
     ui.list.replaceChildren(...rows.map(e => {
       const li = document.createElement("li");
@@ -3088,16 +3177,17 @@ const Hist = (() => {
   }
   const setOpen = (v) => { open = v; render(); };
 
-  function pick(q){
+  function pick(q, id){
     clearTimeout(idleT);
     ui.input.value = q;
     syncQuery();
     add(q);
+    ui.input.focus();                                 // primero el foco (reabre el panel) y después se cierra
     setOpen(false);
-    ui.input.focus();
+    if (id) goTo(id);
   }
 
-  function uses(){ return [...ui.list.querySelectorAll(".hist__use")]; }
+  function uses(){ return [...ui.panel.querySelectorAll(".hist__use")]; }     // sugerencias primero, luego historial
 
   function init(opts){
     syncQuery = opts.syncQuery;
@@ -3107,6 +3197,10 @@ const Hist = (() => {
     ui.list  = $("#histList");
     ui.where = $("#histWhere");
     ui.login = $("#histLogin");
+    ui.sugBox  = $("#sugBox");
+    ui.sugHead = $("#sugHead");
+    ui.sugList = $("#sugList");
+    ui.histBox = $("#histBox");
 
     ui.input.addEventListener("focus", () => setOpen(true));
     ui.input.addEventListener("input", () => {
@@ -3127,7 +3221,7 @@ const Hist = (() => {
     ui.panel.addEventListener("mousedown", (e) => e.preventDefault());
     ui.panel.addEventListener("click", (e) => {
       const use = e.target.closest(".hist__use"), del = e.target.closest(".hist__del");
-      if (use) pick(use.dataset.q);
+      if (use) pick(use.dataset.q, use.dataset.id);
       else if (del){ remove(del.dataset.q); ui.input.focus(); }
       else if (e.target.closest("#histClear")){ clearAll(); toast("Historial de búsqueda borrado"); ui.input.focus(); }
       else if (e.target.closest("#histLogin")){ setOpen(false); window.dispatchEvent(new Event("vestigios:openlogin")); }
@@ -3139,7 +3233,7 @@ const Hist = (() => {
       if (e.key === "ArrowDown"){ e.preventDefault(); (all[i + 1] || all[0]).focus(); }
       else if (e.key === "ArrowUp"){ e.preventDefault(); (i > 0 ? all[i - 1] : ui.input).focus(); }
       else if (e.key === "Escape"){ e.preventDefault(); ui.input.focus(); setOpen(false); }
-      else if (e.key === "Delete" || e.key === "Backspace"){
+      else if ((e.key === "Delete" || e.key === "Backspace") && !btn.dataset.id){
         e.preventDefault();
         const next = all[i + 1] || all[i - 1];
         remove(btn.dataset.q);
