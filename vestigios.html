@@ -9,9 +9,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* ==========================================================================
-   VESTIGIOS — tokens
-   ========================================================================== */
 :root{
   color-scheme: dark;
 
@@ -80,9 +77,6 @@ body{
 
 a{ color: inherit; }
 
-/* ==========================================================================
-   Backdrop dinámico — Olympus style, respira detrás de todo
-   ========================================================================== */
 .backdrop{
   position: fixed;
   inset: 0;
@@ -129,9 +123,6 @@ a{ color: inherit; }
     linear-gradient(180deg, rgba(10,10,11,.7) 0%, rgba(10,10,11,.15) 22%, rgba(10,10,11,.15) 70%, var(--bg) 100%);
 }
 
-/* ==========================================================================
-   Topbar
-   ========================================================================== */
 .topbar{
   position: sticky;
   top: 0;
@@ -282,9 +273,6 @@ a{ color: inherit; }
   background: var(--glass-hi);
 }
 
-/* ==========================================================================
-   Main / rails
-   ========================================================================== */
 main{
   position: relative;
   z-index: 5;
@@ -364,9 +352,6 @@ main{
   scrollbar-color: var(--silver-dim) transparent;
 }
 
-/* ==========================================================================
-   Card — enfoque estilo Xbox 360 blade, spine de vinilo
-   ========================================================================== */
 .card{
   --focus: 0;
   --enter: 0;
@@ -546,9 +531,6 @@ main{
   outline-offset: 3px;
 }
 
-/* ==========================================================================
-   Barra de búsqueda / filtros
-   ========================================================================== */
 .toolbar{
   position: relative;
   z-index: 6;
@@ -732,9 +714,6 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   background: var(--silver-2);
 }
 
-/* ==========================================================================
-   Ficha de edición
-   ========================================================================== */
 .editor{
   padding: 0;
   color: var(--text);
@@ -849,9 +828,6 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   .editor__cover img{ width: 96px; }
 }
 
-/* ==========================================================================
-   Login — pantalla completa, panel centrado (sin foto)
-   ========================================================================== */
 .lg{
   position: fixed;
   inset: 0;
@@ -970,9 +946,6 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 .lg-guest:hover{ color: var(--text); }
 .lg :is(.lg-btn, .lg-link, .lg-guest):focus-visible{ outline: 2px solid var(--silver-2); outline-offset: 3px; }
 
-/* ==========================================================================
-   Responsive
-   ========================================================================== */
 @media (max-width: 860px){
   :root{ --card-w: 148px; --gap-xl: 44px; --gap-l: 28px; }
   .rail{ scroll-margin-top: 128px; }
@@ -1126,24 +1099,6 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   </div>
 
   <script>
-/* ==========================================================================
-   VESTIGIOS — datos
-   Cada categoría tiene `items`. Los primeros son los de muestra originales
-   (con nota, año y portada de ejemplo); el resto salen de tus listas.
-
-   Agregar un título: una línea dentro de rows():
-     ["Título", capítulo, "done" | "drop" | "fav"]     (el 3.º es opcional)
-   Estado inicial: done = Completado, drop = Abandonado,
-   capítulo ≤ 1 o vacío = Pendiente, el resto = En curso.
-
-   PORTADAS (GitHub): sube la imagen a la carpeta covers/ con el nombre
-     <categoria>-<titulo-en-minusculas-con-guiones>.webp   (también .jpg o .png)
-   p. ej. covers/manhwa-tower-of-god.webp. Si no hay archivo, se muestra una
-   portada tipográfica. Para forzar otra ruta: { ...mk(...), img: "covers/otra.webp" }.
-
-   PROGRESO: lo que cambies en la ficha (clic en una tarjeta) se guarda en este
-   navegador y, si has iniciado sesión, también en tu cuenta (Firestore).
-   ========================================================================== */
 const poster = (seed) => `https://picsum.photos/seed/${seed}/420/630`;
 
 function mk(title, genre, cap, flag){
@@ -1157,11 +1112,6 @@ function mk(title, genre, cap, flag){
 }
 const rows = (genre, list) => list.map(([title, cap, flag]) => mk(title, genre, cap, flag));
 
-/* ==========================================================================
-   PARCHE ANIME — continuaciones, películas y obras que lees en manga/novela.
-   ep(): como mk() pero con episodios totales (barra de avance), año y subtítulo.
-   Sin capítulo = Pendiente.
-   ========================================================================== */
 function ep(title, genre, total, year, sub, cap){
   const it = mk(title, genre, cap == null ? 0 : cap);   // sin cap = Pendiente
   if (total) it.total = total;                          // episodios (para la barra de avance)
@@ -1769,18 +1719,6 @@ const DATA = {
   },
 };
 
-/* ==========================================================================
-   OBRAS NUEVAS — descubrimientos para sumar a VESTIGIOS
-   ---------------------------------------------------------------------------
-   DÓNDE PEGAR: en vestigios.html, justo DESPUÉS del cierre de `const DATA = {...};`
-   y ANTES del bloque "Utilidades" (el que empieza con `const railsEl = ...`).
-   Tiene que ir ahí porque los ids/slugs de las tarjetas se calculan justo después.
-
-   - Todo entra como "Pendiente" (por descubrir). Lo marcas en la ficha al verlo/leerlo.
-   - Si un título ya existe en esa categoría (aunque cambie mayúsculas, tildes o
-     signos), se omite solo: no hay repetidos.
-   - Usa los helpers que ya tienes (mk, ep, eps, MOVIE). No toca nada más.
-   ========================================================================== */
 const ob = (genre, list) => list.map(([t, y]) => {
   const it = mk(t, genre, 0);              // cap 0 → "Pendiente"
   if (y) it.year = y;
@@ -1971,10 +1909,6 @@ const NUEVAS = {
   ],
 };
 
-/* ==========================================================================
-   OBRAS NUEVAS 2 — segunda tanda. Todo entra como "Pendiente".
-   mergeNuevas procesa NUEVAS y NUEVAS2 y omite lo que ya exista en la categoría.
-   ========================================================================== */
 const NUEVAS2 = {
   anime: [
     ...eps("Acción", [
@@ -2152,13 +2086,6 @@ const NUEVAS2 = {
   ],
 };
 
-/* ==========================================================================
-   OBRAS NUEVAS 3 — tercera tanda, sobre todo MANGAS. Todo entra como "Pendiente".
-   Fuentes de apoyo: listas de mejores mangas (Collider, JW Web Magazine, Siliconera,
-   Anime Collective), "Best New and Continuing Manga of 2025" de Anime News Network,
-   MyAnimeList y Comicbook/ScreenRant para lo más reciente (2025-2026).
-   mergeNuevas omite lo que ya exista en la categoría (aunque cambie tildes o signos).
-   ========================================================================== */
 const NUEVAS3 = {
   manga: [
     ...ob("Acción", [
@@ -2490,9 +2417,6 @@ const NUEVAS7 = {
   });
 })();
 
-/* ==========================================================================
-   Utilidades
-   ========================================================================== */
 /* PARCHE-VESTIGIOS-4 · limpieza de repetidos: compara el título sin alias entre paréntesis (salvo años) y conserva el primero */
 (function dedupeAll(){
   const key = (s) => s.replace(/\s*\((?!\d{4}\))[^)]*\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -2606,9 +2530,6 @@ function warnDuplicates(){
   });
 }
 
-/* ==========================================================================
-   Ids, portadas (carpeta covers/) y progreso guardado
-   ========================================================================== */
 const COVER_DIR = "covers/";
 const COVER_EXT = ["webp", "jpg", "png"];
 const STATUSES  = ["Pendiente", "En curso", "Al día", "Pausado", "Completado", "Abandonado"];
@@ -2652,11 +2573,6 @@ function coverChain(item){
   return chain;
 }
 
-/* ==========================================================================
-   Progreso guardado (localStorage). Los datos de arriba son la base; lo que
-   cambies en la ficha (estado, capítulo, nota, favorito…) se guarda aparte y
-   los pisa. Se puede exportar/importar para llevarlo a otro navegador.
-   ========================================================================== */
 let STATE = {};
 let storageOk = true;
 let saveTimer = 0;
@@ -2705,9 +2621,6 @@ function toast(msg){
   toastTimer = setTimeout(() => el.classList.remove("is-on"), 3200);
 }
 
-/* ==========================================================================
-   Tarjetas
-   ========================================================================== */
 const CARD_BY_ID = new Map();
 const railsList = [];
 
@@ -2864,9 +2777,6 @@ function buildNav(){
   });
 }
 
-/* ==========================================================================
-   Contadores
-   ========================================================================== */
 function updateStats(){
   const counts = {};
   let favs = 0;
@@ -2885,9 +2795,6 @@ function updateStats(){
   });
 }
 
-/* ==========================================================================
-   Búsqueda, filtros y orden
-   ========================================================================== */
 const F = { q: "", status: "", fav: false, genre: "", sort: "orig" };
 
 const SORTS = {
@@ -2971,16 +2878,6 @@ function resetFilters(){
   applyFilters();
 }
 
-/* ==========================================================================
-   Historial de búsqueda
-   · Sin sesión: se guarda solo en este navegador (localStorage).
-   · Con sesión: además se sube a la cuenta (documento users/{uid}, campo "busquedas"),
-     así que aparece en todos tus dispositivos. Al entrar se mezcla con lo local.
-   · Cada entrada lleva su fecha; gana la más reciente. Quitar una entrada deja una lápida
-     y "Borrar todo" guarda una marca de tiempo, para que lo borrado no reaparezca al sincronizar.
-   · Solo se guarda una búsqueda cuando "se asienta": Enter, salir del campo, 1,8 s sin
-     teclear o elegir una del historial; y solo si encontró algo.
-   ========================================================================== */
 let LAST_SHOWN = 0;                                  // resultados de la última búsqueda aplicada
 
 const Hist = (() => {
@@ -3348,10 +3245,6 @@ function buildToolbar(){
   syncChips();
 }
 
-/* ==========================================================================
-   Sincronización: el módulo de login (más abajo) sube y baja el progreso de la
-   cuenta con esta API. Gana, por obra, el cambio más reciente.
-   ========================================================================== */
 function sanitize(s){
   const o = {};
   if (!s || typeof s !== "object") return o;
@@ -3391,9 +3284,6 @@ window.vestigiosProgress = {
   toast,
 };
 
-/* ==========================================================================
-   Ficha de edición (diálogo nativo): estado, capítulo, nota, favorito…
-   ========================================================================== */
 let modalOpen = false;
 let edCard = null, edDirty = false;
 
@@ -3518,11 +3408,6 @@ function setupEditor(){
   $("#edStatus").innerHTML = STATUSES.map(s => `<option>${s}</option>`).join("");
 }
 
-/* ==========================================================================
-   Fondo dinámico — crossfade entre dos capas.
-   Solo el riel "activo" (el que está al centro de la pantalla o bajo el
-   cursor) gobierna el fondo; así los rieles que derivan solos no pelean.
-   ========================================================================== */
 let activeLayer = "A";
 let currentBackdrop = null;
 let activeRail = null;
@@ -3547,9 +3432,6 @@ function setActiveRail(rail){
   if (rail.focusedImg) setBackdrop(rail.focusedImg);
 }
 
-/* ==========================================================================
-   Parallax + tilt sutil en hover
-   ========================================================================== */
 function attachParallax(card){
   const media = card.querySelector(".card__media");
   const img = card.querySelector("img");
@@ -3572,10 +3454,6 @@ function attachParallax(card){
   });
 }
 
-/* ==========================================================================
-   Riel: foco tipo Xbox 360 (el centrado crece, los lejanos se apagan),
-   teclado, deriva automática y entrada escalonada.
-   ========================================================================== */
 function setupRail(rail, index){
   const { scroller, section, cards } = rail;
   if (!cards.length) return;
@@ -3765,9 +3643,6 @@ function setupRail(rail, index){
   setTimeout(() => requestAnimationFrame(frame), index * 900);
 }
 
-/* ==========================================================================
-   Pestaña activa del nav + riel activo mientras se hace scroll vertical
-   ========================================================================== */
 function attachSectionObserver(railsById){
   const pills = [...document.querySelectorAll(".navpill")];
 
@@ -3792,9 +3667,6 @@ function attachSectionObserver(railsById){
   railsById.forEach(r => io.observe(r.section));
 }
 
-/* ==========================================================================
-   Init
-   ========================================================================== */
 function init(){
   loadState();
   warnDuplicates();
@@ -3827,22 +3699,6 @@ document.addEventListener("DOMContentLoaded", init);
 </script>
 
 <script type="module">
-/* ==========================================================================
-   VESTIGIOS — login con Firebase Authentication
-   Módulo aparte: si Firebase falla o falta la config, el catálogo funciona igual.
-
-   1) Pega tu configuración en firebaseConfig (Firebase Console → Configuración
-      del proyecto → Tus apps → app web → Config).
-   2) Authentication → Método de acceso: activa Google y Correo/contraseña.
-   3) Authentication → Configuración → Dominios autorizados: agrega el dominio
-      donde publicas (localhost ya viene incluido).
-   4) Ábrelo desde un servidor (https o localhost); con doble clic (file://)
-      Firebase Auth no funciona.
-
-   REQUIRE_LOGIN = false → la web queda abierta y aparece el botón Entrar/Salir.
-   REQUIRE_LOGIN = true  → sin sesión se abre el login y no se puede cerrar.
-                           (Es un filtro visual: los datos viajan en este HTML.)
-   ========================================================================== */
 const firebaseConfig = {
   apiKey: "AIzaSyDq7EkgcfnKig-2C5kYiLR3vWqfv-eXvN0",
   authDomain: "vestigos.firebaseapp.com",
