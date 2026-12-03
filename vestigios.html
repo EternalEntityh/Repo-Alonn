@@ -587,64 +587,69 @@ main{
 .searchwrap{ position: relative; flex: 1 1 240px; max-width: 360px; }
 .searchwrap .search{ width: 100%; max-width: none; }
 
-/* Historial de búsqueda */
+/* Historial de búsqueda — superficie oscura elevada: borde plateado, texto blanco y sombra profunda para separarla del fondo */
 .hist{
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
   width: max(100%, 330px);
   max-width: calc(100vw - 2 * clamp(20px, 4vw, 56px));   /* nunca se sale del ancho de la barra */
   z-index: 30;
   padding: 6px;
-  background: var(--bg-2);
-  border: 1px solid var(--line-hi);
-  border-radius: 3px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+  color: var(--text);
+  background: #1c1c21;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 1px rgba(0, 0, 0, .9), 0 28px 64px rgba(0, 0, 0, .85);
   animation: histIn var(--t-fast) var(--ease);
 }
 @keyframes histIn{ from{ opacity: 0; transform: translateY(-4px); } to{ opacity: 1; transform: none; } }
 .hist__head{
   padding: 8px 10px 6px;
-  font-family: var(--f-mono);
-  font-size: 10.5px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--text-faint);
+  font-family: var(--f-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--silver);
 }
 .hist__list{ list-style: none; margin: 0; padding: 0; }
-.hist__row{ display: flex; align-items: center; border-radius: 2px; }
-.hist__row:hover, .hist__row:focus-within{ background: var(--glass-hi); }
+.hist__row{ display: flex; align-items: center; border-radius: 3px; transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.hist__row:hover, .hist__row:focus-within{ background: rgba(255, 255, 255, .1); box-shadow: inset 2px 0 0 var(--silver-2); }
 .hist__use{
   flex: 1; min-width: 0;
   display: flex; align-items: center; gap: 10px;
-  padding: 10px;
-  font-family: var(--f-body); font-size: 13px;
-  color: var(--text-dim);
+  padding: 11px 10px;
+  font-family: var(--f-body); font-size: 13.5px; font-weight: 500;
+  color: var(--text);
   text-align: left;
-  background: none; border: 0; border-radius: 2px;
+  background: none; border: 0; border-radius: 3px;
   cursor: pointer;
 }
-.hist__use svg{ flex: none; width: 14px; height: 14px; opacity: .6; }
+.hist__use svg{ flex: none; width: 14px; height: 14px; color: var(--silver); opacity: .7; }
 .hist__use span{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hist__row:hover .hist__use, .hist__use:focus-visible{ color: var(--text); }
-.hist__use:focus-visible{ outline: 2px solid var(--silver-2); outline-offset: -2px; }
+.hist__row:hover .hist__use svg, .hist__row:focus-within .hist__use svg{ opacity: 1; }
+.hist__use:focus-visible{ outline: 2px solid var(--silver-2); outline-offset: -3px; }
 .hist__del{
-  flex: none; width: 38px; height: 38px;
-  font-size: 12px; line-height: 1;
-  color: var(--text-faint);
-  background: none; border: 0; border-radius: 2px;
+  flex: none; width: 34px; height: 34px; margin-right: 2px;
+  display: grid; place-items: center;
+  color: var(--text-dim);
+  background: none; border: 0; border-radius: 3px;
   cursor: pointer;
-  transition: color var(--t-fast) var(--ease);
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
-.hist__del:hover{ color: var(--text); }
+.hist__del svg{ width: 11px; height: 11px; pointer-events: none; }
+.hist__del:hover, .hist__del:focus-visible{ color: var(--text); background: rgba(255, 255, 255, .16); outline: none; }
 .hist__foot{
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-top: 4px; padding: 8px 10px 4px;
-  border-top: 1px solid var(--line);
-  font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .03em;
-  color: var(--text-faint);
+  margin-top: 4px; padding: 9px 10px 4px;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+  font-family: var(--f-body); font-size: 11.5px;
+  color: var(--text-dim);
 }
-.hist__foot .linkbtn{ font-size: 11.5px; padding: 2px; white-space: nowrap; }
+.hist__foot .linkbtn{ font-size: 12px; font-weight: 600; padding: 2px; white-space: nowrap; color: var(--text); text-decoration-color: var(--silver-dim); }
+.hist__foot .linkbtn:hover, .hist__foot .linkbtn:focus-visible{ color: #fff; text-decoration-color: #fff; }
+.hist__foot .linkbtn:focus-visible{ outline: 2px solid var(--silver-2); outline-offset: 2px; border-radius: 2px; }
+.hist__foot #histClear{ color: var(--err); text-decoration-color: rgba(255, 157, 157, .45); }
+.hist__foot #histClear:hover, .hist__foot #histClear:focus-visible{ color: var(--err); text-decoration-color: var(--err); }
 .hist__foot-l{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 select.field-input{ cursor: pointer; padding-right: 8px; }
 
@@ -3072,7 +3077,7 @@ const Hist = (() => {
       const del = document.createElement("button");
       del.type = "button"; del.className = "hist__del"; del.dataset.q = e.q; del.tabIndex = -1;
       del.setAttribute("aria-label", "Quitar «" + e.q + "» del historial");
-      del.textContent = "✕";
+      del.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>');
       li.append(use, del);
       return li;
     }));
