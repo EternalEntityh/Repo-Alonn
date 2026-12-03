@@ -654,7 +654,7 @@ main{
 /* Sugerencias en vivo: obras que coinciden con lo escrito (misma superficie oscura del historial) */
 .hist--wide{ width: max(100%, 420px); }
 #sugBox:not([hidden]) + #histBox{ margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, .16); }
-.sug__list{ max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
+.sug__list{ max-height: min(44vh, 400px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
 .sug__use{ gap: 12px; padding: 7px 10px; }
 .sug__thumb{ flex: none; width: 30px; height: 42px; object-fit: cover; border-radius: 2px; background: #0e0e11; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
 .sug__txt{ flex: 1; min-width: 0; display: grid; gap: 2px; }
@@ -3122,6 +3122,7 @@ const Hist = (() => {
       const img = new Image();
       img.className = "sug__thumb"; img.alt = ""; img.decoding = "async"; img.draggable = false;
       img.src = card ? cardImg(card) : coverFor(it);
+      if (card) realCover(card, img);
       const txt = document.createElement("span"); txt.className = "sug__txt";
       const ti = document.createElement("span"); hl(ti, it.title, s.tokens);
       txt.append(ti);
@@ -3133,10 +3134,34 @@ const Hist = (() => {
       return li;
     }));
   }
+  const THUMBS = new Map();                          // id → promesa con la portada real (o null): se busca una sola vez por obra
+  function realCover(card, img){                     // la miniatura usa la portada de covers/, aunque la tarjeta aún no la haya cargado
+    const known = card.dataset.img;
+    if (known && !known.startsWith("data:")){ img.src = known; return; }
+    const id = card._item.id;
+    if (!THUMBS.has(id)){
+      const chain = coverChain(card._item);
+      THUMBS.set(id, new Promise(done => {
+        let i = 0;
+        (function next(){
+          if (i >= chain.length) return done(null);
+          const url = chain[i++], p = new Image();
+          p.onload = () => { card.dataset.img = url; done(url); };
+          p.onerror = next;
+          p.src = url;
+        })();
+      }));
+    }
+    THUMBS.get(id).then(url => { if (url && img.isConnected) img.src = url; });
+  }
   function goTo(id){                                 // lleva la vista al carril de la obra elegida
     const card = CARD_BY_ID.get(id);
     if (!card || card.hidden) return;
-    requestAnimationFrame(() => card._rail.section.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => {
+      const r = card.getBoundingClientRect(), top = ($(".topbar") || {}).offsetHeight || 80;
+      if (r.top >= top && r.bottom <= innerHeight) return;           // ya se ve entera: no mover la página
+      card._rail.section.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   function matches(){
