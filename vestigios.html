@@ -281,7 +281,7 @@ main{
 
 .rail{
   padding: 0 0 var(--gap-l);
-  scroll-margin-top: 92px;   /* que el título no quede bajo la barra fija */
+  scroll-margin-top: calc(var(--topbar-h, 72px) + 20px);   /* que el título no quede bajo la barra fija */
 }
 
 .rail__head{
@@ -379,7 +379,7 @@ main{
   -webkit-touch-callout: none;
 }
 
-.card.is-far{ visibility: hidden; }
+.card.is-far:not([tabindex="0"]){ visibility: hidden; }
 
 .card__spine{
   position: absolute;
@@ -775,6 +775,7 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 .field .field-input{ width: 100%; }
 .editor textarea.field-input{ resize: vertical; min-height: 74px; font-family: var(--f-body); }
 .editor input[type="number"]{ font-family: var(--f-mono); }
+.editor .field > input.field-input{ height: 36px; }
 
 .stepper{ display: flex; gap: 6px; }
 .stepper .field-input{ width: 86px; text-align: center; }
@@ -948,7 +949,6 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 
 @media (max-width: 860px){
   :root{ --card-w: 148px; --gap-xl: 44px; --gap-l: 28px; }
-  .rail{ scroll-margin-top: 128px; }
   .chips{ flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chips::-webkit-scrollbar{ display: none; }
   .searchwrap{ max-width: none; }
@@ -962,6 +962,10 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 }
 
 @media (max-width: 520px){
+  .topbar{ gap: 8px 10px; padding-inline: 16px; }
+  .brand__mark{ letter-spacing: .12em; }
+  .topbar__stats{ flex: 1 1 0; min-width: 0; margin-left: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 10.5px; }
+  .authbtn{ padding: 7px 10px; }
   .brand__sub{ display: none; }
   .hide-sm{ display: none; }
   .rail__title{ font-size: 18px; }
@@ -2808,10 +2812,12 @@ const SORTS = {
 /* Orden A–Z: primero los títulos que empiezan por una letra; los que empiezan por número o símbolo
    (p. ej. "3-gatsu no Lion") van al final, ordenados entre ellos. numeric: "2" va antes que "10". */
 const startsWithLetter = (s) => /^\p{L}/u.test(fold(s).replace(/^[^\p{L}\p{N}]+/u, ""));
+const azKey = (s) => s.replace(/\s*\((?!\d{4}\))[^)]*\)/g, "").trim() || s;   // sin el alias entre paréntesis (salvo años)
 function azCompare(ta, tb){
   const la = startsWithLetter(ta), lb = startsWithLetter(tb);
   if (la !== lb) return la ? -1 : 1;
-  return ta.localeCompare(tb, "es", { sensitivity: "base", ignorePunctuation: true, numeric: true });
+  const opt = { sensitivity: "base", ignorePunctuation: true, numeric: true };
+  return azKey(ta).localeCompare(azKey(tb), "es", opt) || ta.localeCompare(tb, "es", opt);
 }
 
 function sortCmp(){
@@ -3668,6 +3674,12 @@ function attachSectionObserver(railsById){
 }
 
 function init(){
+  const bar = document.querySelector(".topbar");
+  const syncBar = () => document.documentElement.style.setProperty("--topbar-h", bar.offsetHeight + "px");
+  syncBar();
+  if ("ResizeObserver" in window) new ResizeObserver(syncBar).observe(bar);
+  else window.addEventListener("resize", syncBar);
+
   loadState();
   warnDuplicates();
   buildNav();
@@ -3766,7 +3778,7 @@ function closeLogin(){
   lockables().forEach(n => n && (n.inert = false));
   document.body.style.overflow = "";
   el.pass.value = "";
-  setMsg();
+  setMode("login");
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 
