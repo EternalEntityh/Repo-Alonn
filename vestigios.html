@@ -1,3 +1,39 @@
+
+Conversación con Gemini
+Necesito que pongas la categoria de "Novelas" como las últimas de todo
+
+Moví la categoría Novelas al final del objeto DATA en vestigios.html. El nuevo orden (tanto en la barra de navegación superior como en los carriles) queda así:   
+vestigios.html
+
+Animes
+
+Mangas
+
+Manhwas
+
+Manhuas
+
+Josei
+
+Shoujo
+
+Novelas
+
+La clave interna (novela) no cambió, así que tu progreso guardado, portadas (covers/novela-...) y sincronización en Firebase siguen funcionando igual.   
+vestigios.html
+
+Ícono de HTML
+vestigios
+ HTML 
+
+
+
+
+
+
+Gemini es una IA y puede cometer errores.
+
+Rearranging literary categories in website navigation
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1668,31 +1704,6 @@ const DATA = {
       ]),
     ],
   },
-  novela: {
-    label: "Novelas",
-    items: [
-      // — muestra original —
-      { title: "Mushoku Tensei", genre: "Fantasía",       sub: "無職転生",  year: 2014, rating: "9.2", status: "Completado", img: poster("mushoku-tensei") },
-      { title: "Overlord", genre: "Fantasía",             sub: "オーバーロード", year: 2012, rating: "8.8", status: "Al día", img: poster("overlord") },
-      { title: "Re:Zero", genre: "Fantasía",              sub: "リゼロ",   year: 2012, rating: "9.0", status: "Al día",     img: poster("rezero") },
-      { title: "The Wandering Inn", genre: "Fantasía",    sub: "web novel", year: 2016, rating: "9.4", status: "Al día",     img: poster("wandering-inn") },
-      { title: "Konosuba", genre: "Comedia",             sub: "この素晴らしい", year: 2012, rating: "8.7", status: "Completado", img: poster("konosuba") },
-      { title: "Tensura", genre: "Fantasía",              sub: "転スラ",   year: 2013, rating: "8.5", status: "Completado", img: poster("tensura") },
-      { title: "Classroom of the Elite", genre: "Drama", sub: "ようこそ実力", year: 2015, rating: "8.9", status: "Al día", img: poster("classroom-elite") },
-      { title: "Grimgar", genre: "Fantasía",              sub: "灰と幻想",  year: 2013, rating: "8.1", status: "Completado", img: poster("grimgar") },
-      // — desde tus listas de Discord —
-      ...rows("Acción", [
-        ["Reverend Insanity", 200],
-        ["El villano de mirada cortante de la Academia Demoniaca", 84.2],
-        ["Me Convertí en el Patrón de los Villanos", 492],
-      ]),
-      ...rows("Fantasía", [
-        ["Lord of The Mysteries", 0],
-        ["Shadow Slave", 0],
-        ["Me Casé con el Dragón que Maté.", 0],
-      ]),
-    ],
-  },
   josei: {
     label: "Josei",
     items: [
@@ -1718,6 +1729,31 @@ const DATA = {
         ["La Madrastra Dé Márchen", 1],
         ["Robe El Alma Del Ranker Numero Uno", 1],
         ["Everyone Loves Her", 1],
+      ]),
+    ],
+  },
+  novela: {
+    label: "Novelas",
+    items: [
+      // — muestra original —
+      { title: "Mushoku Tensei", genre: "Fantasía",       sub: "無職転生",  year: 2014, rating: "9.2", status: "Completado", img: poster("mushoku-tensei") },
+      { title: "Overlord", genre: "Fantasía",             sub: "オーバーロード", year: 2012, rating: "8.8", status: "Al día", img: poster("overlord") },
+      { title: "Re:Zero", genre: "Fantasía",              sub: "リゼロ",   year: 2012, rating: "9.0", status: "Al día",     img: poster("rezero") },
+      { title: "The Wandering Inn", genre: "Fantasía",    sub: "web novel", year: 2016, rating: "9.4", status: "Al día",     img: poster("wandering-inn") },
+      { title: "Konosuba", genre: "Comedia",             sub: "この素晴らしい", year: 2012, rating: "8.7", status: "Completado", img: poster("konosuba") },
+      { title: "Tensura", genre: "Fantasía",              sub: "転スラ",   year: 2013, rating: "8.5", status: "Completado", img: poster("tensura") },
+      { title: "Classroom of the Elite", genre: "Drama", sub: "ようこそ実力", year: 2015, rating: "8.9", status: "Al día", img: poster("classroom-elite") },
+      { title: "Grimgar", genre: "Fantasía",              sub: "灰と幻想",  year: 2013, rating: "8.1", status: "Completado", img: poster("grimgar") },
+      // — desde tus listas de Discord —
+      ...rows("Acción", [
+        ["Reverend Insanity", 200],
+        ["El villano de mirada cortante de la Academia Demoniaca", 84.2],
+        ["Me Convertí en el Patrón de los Villanos", 492],
+      ]),
+      ...rows("Fantasía", [
+        ["Lord of The Mysteries", 0],
+        ["Shadow Slave", 0],
+        ["Me Casé con el Dragón que Maté.", 0],
       ]),
     ],
   },
@@ -4072,3 +4108,5 @@ start();
 </script>
 </body>
 </html>
+vestigios.html
+Mostrando vestigios.html.
