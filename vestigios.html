@@ -1476,6 +1476,7 @@ const DATA = {
         ["The boxer", 110, "done"],
       ]),
       ...rows("Drama", [
+        ["Me convertí en tirano de un juego de defensa", 10],
         ["El Secreto de Jae-kyung", 141, "done"],
         ["The Horizon", 1],
         ["Hero Has Returned", 124],
@@ -1578,7 +1579,6 @@ const DATA = {
         ["El Hijo Menor del Renombrado Clan Mágico", 1],
         ["Leyendo Libros me Convertí en el Legendario Archimago", 11],
         ["La Tanque Clase-C retornada no morirá", 21],
-        ["Me convertí en tirano de un juego de defensa", 10],
         ["¡Mi Hija es un Dragón!", 11],
         ["El Troll más fuerte del mundo", 146],
         ["La evolución del monstruo espacial", 73],
@@ -1703,11 +1703,9 @@ const DATA = {
       { title: "Mushoku Tensei", genre: "Fantasía",       sub: "無職転生",  year: 2014, rating: "9.2", status: "Completado", img: poster("mushoku-tensei") },
       { title: "Overlord", genre: "Fantasía",             sub: "オーバーロード", year: 2012, rating: "8.8", status: "Al día", img: poster("overlord") },
       { title: "Re:Zero", genre: "Fantasía",              sub: "リゼロ",   year: 2012, rating: "9.0", status: "Al día",     img: poster("rezero") },
-      { title: "The Wandering Inn", genre: "Fantasía",    sub: "web novel", year: 2016, rating: "9.4", status: "Al día",     img: poster("wandering-inn") },
       { title: "Konosuba", genre: "Comedia",             sub: "この素晴らしい", year: 2012, rating: "8.7", status: "Completado", img: poster("konosuba") },
       { title: "Tensura", genre: "Fantasía",              sub: "転スラ",   year: 2013, rating: "8.5", status: "Completado", img: poster("tensura") },
       { title: "Classroom of the Elite", genre: "Drama", sub: "ようこそ実力", year: 2015, rating: "8.9", status: "Al día", img: poster("classroom-elite") },
-      { title: "Grimgar", genre: "Fantasía",              sub: "灰と幻想",  year: 2013, rating: "8.1", status: "Completado", img: poster("grimgar") },
       // — desde tus listas de Discord —
       ...rows("Acción", [
         ["Reverend Insanity", 200],
@@ -1879,7 +1877,7 @@ const NUEVAS = {
     ]),
     ...ob("Misterio", [
       ["Hyouka"],
-      ["The Apothecary Diaries"],
+      
     ]),
   ],
 
@@ -2077,11 +2075,11 @@ const NUEVAS2 = {
 
   novela: [
     ...ob("Fantasía", [
-      ["A Practical Guide to Evil"], ["Mother of Learning"], ["Dungeon Defense"],
-      ["He Who Fights with Monsters"], ["Ascendance of a Bookworm"],
+      
+      
     ]),
-    ...ob("Acción", [["Overgeared"]]),
-    ...ob("Aventura", [["Cradle"]]),
+    ...ob("Acción", []),
+    ...ob("Aventura", []),
   ],
 
   shoujo: [
@@ -2190,7 +2188,7 @@ const NUEVAS3 = {
 
   novela: [
     ...ob("Fantasía", [
-      ["Spice and Wolf"], ["Monogatari Series"], ["The Legendary Moonlight Sculptor"],
+      ["The Legendary Moonlight Sculptor"],
       ["Coiling Dragon"], ["I Shall Seal the Heavens"],
     ]),
   ],
@@ -2366,6 +2364,8 @@ const NUEVAS6 = {
     ]),
     ...ob("Fantasía", [
       ["El Villano loco recupera la cordura"],
+    ]),
+    ...ob("Drama", [
       ["El regresor y la Santa ciega"],
     ]),
     ...ob("Romance", [
@@ -2377,7 +2377,27 @@ const NUEVAS6 = {
 /* PARCHE-VESTIGIOS-7 · novelas y manhwas nuevos. Todo entra como "Pendiente". */
 const NUEVAS7 = {
   novela: [
+    ...ob("Fantasía", [
+      ["Creador de Finales"],
+      ["Maldita Reencarnación"],
+    ]),
     ...ob("Drama", [
+      ["Un Nigromante en la familia de espadachines"],
+    ]),
+    ...ob("Acción", [
+      ["El Rey Demonio Abrumado por Héroes"],
+      ["Rey usurero de Murim"],
+      ["Novato Solo a Nivel Máximo"],
+      ["¡El Héroe De Nivel Máximo Ha Regresado!"],
+    ]),
+    ...ob("Aventura", [
+      ["La venganza del sabueso de sangre de hierro"],
+      ["Obtuve una Galería en la Naturaleza"],
+    ]),
+    ...ob("Drama", [
+      ["Mi esposa sigue esperando en los campos de trigo"],
+      ["Me convertí en tirano de un juego de defensa"],
+      ["El regresor y la Santa ciega"],
       ["El maestro de la espada sashimi de la academia"],
     ]),
     ...ob("Fantasía", [
@@ -2388,6 +2408,12 @@ const NUEVAS7 = {
     ]),
   ],
   manhwa: [
+    ...ob("Romance", [
+      ["Mi novia ha regresado como una dragona"],
+    ]),
+    ...ob("Drama", [
+      ["Error The Echo"],
+    ]),
     ...ob("Drama", [
       ["Cómo me convertí en un hombre casado en otro mundo"],
       ["La chica del chat aleatorio"],
