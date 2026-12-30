@@ -83,6 +83,13 @@ a{ color: inherit; }
   z-index: 0;
   overflow: hidden;
   background: var(--bg);
+  pointer-events: none;
+  contain: strict;
+}
+body.is-hidden .backdrop__grain,
+body.is-hidden .brand__mark::after,
+body.is-hidden .card.is-focus .card__spine{
+  animation-play-state: paused;
 }
 .backdrop__layer{
   position: absolute;
@@ -350,6 +357,9 @@ main{
   padding: 26px clamp(20px, 4vw, 56px) 34px;
   scrollbar-width: thin;
   scrollbar-color: var(--silver-dim) transparent;
+  contain: layout style;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .card{
@@ -368,18 +378,24 @@ main{
   font: inherit;
   color: inherit;
   transform: translateY(calc((10px - (var(--focus) * 10px)) + ((1 - var(--enter)) * 26px))) scale(calc((0.88 + (var(--focus) * 0.16)) - ((1 - var(--enter)) * 0.06)));
-  opacity: calc((0.42 + (var(--focus) * 0.58)) * var(--enter));
-  filter: brightness(calc(0.65 + (var(--focus) * 0.35))) saturate(calc(0.7 + (var(--focus) * 0.3)));
-  transition: transform 340ms var(--ease), opacity 340ms var(--ease), filter var(--t-fast) var(--ease);
+  opacity: calc((0.46 + (var(--focus) * 0.54)) * var(--enter));
   z-index: calc(var(--focus) * 10);
+  contain: layout style;
 
   /* móvil: tocar una tarjeta no selecciona texto ni abre el menú de pulsación larga */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
+.card.is-entering{
+  transition: transform 340ms var(--ease), opacity 340ms var(--ease);
+}
 
-.card.is-far:not([tabindex="0"]){ visibility: hidden; }
+.card.is-far:not([tabindex="0"]){
+  visibility: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: var(--card-w) calc(var(--card-w) * 1.5 + 52px);
+}
 
 .card__spine{
   position: absolute;
@@ -947,8 +963,27 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 .lg-guest:hover{ color: var(--text); }
 .lg :is(.lg-btn, .lg-link, .lg-guest):focus-visible{ outline: 2px solid var(--silver-2); outline-offset: 3px; }
 
+@media (hover: none){
+  .card.is-focus .card__badge,
+  .card.is-focus .card__status{
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (pointer: coarse){
+  .backdrop__grain{
+    inset: 0;
+    animation: none;
+  }
+}
+
+@media (max-width: 1024px){
+  :root{ --card-w: 192px; }
+}
+
 @media (max-width: 860px){
-  :root{ --card-w: 148px; --gap-xl: 44px; --gap-l: 28px; }
+  :root{ --card-w: 184px; --gap-xl: 44px; --gap-l: 28px; }
   .chips{ flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chips::-webkit-scrollbar{ display: none; }
   .searchwrap{ max-width: none; }
@@ -956,9 +991,25 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   .topbar__nav{ order: 3; flex: 1 0 100%; }   /* antes: flex:1 ignoraba el 100% y el nav quedaba aplastado en una sola fila */
   .topbar__stats{ order: 2; margin-left: auto; }
   .authbox{ order: 2; }
-  .card__title{ font-size: 12px; }
+  .card__title{ font-size: 13px; }
+  .navpill, .chip, .authbtn{ min-height: 36px; }
+  .editor__close{ width: 36px; height: 36px; }
 
   .lg__grid{ padding-block: 28px 44px; }
+}
+
+@media (max-width: 600px){
+  :root{ --card-w: 176px; }
+  .card{ padding-left: 10px; }
+  .rail__scroller{
+    gap: 16px;
+    padding: 20px 16px 28px;
+    scroll-padding-inline: 16px;
+  }
+  .rail__head{ padding-inline: 16px; }
+  .toolbar{ padding-inline: 16px; }
+  .card__title{ font-size: 13px; margin-top: 10px; }
+  .card__sub{ font-size: 10.5px; }
 }
 
 @media (max-width: 520px){
@@ -971,6 +1022,15 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   .rail__title{ font-size: 18px; }
   .rail__btns{ display: none; }   /* en táctil se desliza con el dedo */
   .authbox__name{ display: none; }
+}
+
+@media (max-width: 414px){
+  :root{ --card-w: 168px; }
+}
+
+@media (max-width: 360px){
+  :root{ --card-w: 158px; }
+  .rail__scroller{ gap: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -2575,6 +2635,10 @@ const slugify = (s) =>
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
     .slice(0, 60).replace(/-+$/g, "")) || "titulo";
 
+const AZ_COLLATOR = new Intl.Collator("es", { sensitivity: "base", ignorePunctuation: true, numeric: true });
+const startsWithLetter = (s) => /^\p{L}/u.test(fold(s).replace(/^[^\p{L}\p{N}]+/u, ""));
+const azKey = (s) => s.replace(/\s*\((?!\d{4}\))[^)]*\)/g, "").trim() || s;
+
 const ALL = [];                                   // todos los ítems, planos
 Object.entries(DATA).forEach(([key, cat]) => {
   const used = new Set();
@@ -2587,6 +2651,8 @@ Object.entries(DATA).forEach(([key, cat]) => {
     it.slug = s;
     it.id = `${key}:${s}`;                        // clave estable del progreso guardado
     it._fold = fold([it.title, it.genre, it.sub].filter(Boolean).join(" "));
+    it._azLetter = startsWithLetter(it.title);
+    it._azKey = azKey(it.title);
     ALL.push(it);
   });
 });
@@ -2608,25 +2674,46 @@ let storageOk = true;
 let saveTimer = 0;
 
 function loadState(){
+  let raw = null;
+  try { raw = localStorage.getItem(STORE_KEY); }
+  catch (e){ STATE = {}; storageOk = false; return; }
+  if (!raw){ STATE = {}; return; }
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    STATE = raw ? JSON.parse(raw) : {};
-    if (!STATE || typeof STATE !== "object" || Array.isArray(STATE)) STATE = {};
-  } catch (e){ STATE = {}; storageOk = false; }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid state");
+    const clean = {};
+    for (const [id, s] of Object.entries(parsed)){
+      const c = sanitize(s);
+      if (Object.keys(c).length) clean[id] = c;
+    }
+    STATE = clean;
+  } catch (e){
+    // Conserva copia de respaldo si el JSON estaba dañado antes de reiniciar en memoria
+    try { localStorage.setItem(STORE_KEY + ":backup", raw); } catch (_){}
+    STATE = {};
+    console.warn("[VESTIGIOS] Datos locales dañados; se guardó respaldo en :backup.", e);
+    setTimeout(() => toast("Se detectaron datos locales dañados (respaldo conservado)."), 300);
+  }
 }
-function flushState(){
+let stateDirty = false;
+function flushState(force){
   clearTimeout(saveTimer);
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); }
+  if (!force && !stateDirty) return;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(STATE)); stateDirty = false; storageOk = true; }
   catch (e){
     if (storageOk){ storageOk = false; toast("Este navegador no deja guardar el progreso. Inicia sesión para guardarlo en tu cuenta."); }
   }
 }
 function saveState(){
+  stateDirty = true;
   clearTimeout(saveTimer); saveTimer = setTimeout(flushState, 250);
   window.dispatchEvent(new Event("vestigios:changed"));      // la nube se entera (ver módulo de login)
 }
-window.addEventListener("pagehide", flushState);
-document.addEventListener("visibilitychange", () => { if (document.hidden) flushState(); });
+window.addEventListener("pagehide", () => flushState(false));
+document.addEventListener("visibilitychange", () => {
+  document.body.classList.toggle("is-hidden", document.hidden);
+  if (document.hidden) flushState();
+});
 
 const view     = (item) => { const s = STATE[item.id]; return s && !s.del ? Object.assign({}, item, s) : item; };   // del = lápida de reset
 const hasOwn   = (id) => !!(STATE[id] && !STATE[id].del);
@@ -2657,6 +2744,7 @@ const railsList = [];
 function buildCard(item){
   const card = document.createElement("article");
   card.className = "card";
+  card.setAttribute("role", "button");
   card.tabIndex = -1;                // un solo tab-stop por riel (ver setupRail)
   card._item = item;
 
@@ -2723,27 +2811,66 @@ function renderCard(card){
    Mientras tanto (o si no existe archivo) se muestra la tipográfica. */
 const cardImg = (card) => card.dataset.img || (card.dataset.img = coverFor(card._item));
 
+const COVER_PROMISES = new Map();
+const PROBE_QUEUE = [];
+const PROBE_MAX = 6;
+let probeActive = 0;
+
+function drainProbeQueue(){
+  while (probeActive < PROBE_MAX && PROBE_QUEUE.length){
+    const task = PROBE_QUEUE.shift();
+    probeActive++;
+    task(() => { probeActive--; drainProbeQueue(); });
+  }
+}
+
+function resolveCover(card){
+  const item = card._item;
+  const known = card.dataset.img;
+  if (known && !known.startsWith("data:")) return Promise.resolve(known);
+  if (COVER_PROMISES.has(item.id)) return COVER_PROMISES.get(item.id);
+
+  const chain = coverChain(item);
+  const p = new Promise(done => {
+    if (!chain.length) return done(null);
+    PROBE_QUEUE.push((release) => {
+      let i = 0;
+      (function next(){
+        if (i >= chain.length){ release(); return done(null); }
+        const url = chain[i++];
+        const probe = new Image();
+        probe.decoding = "async";
+        probe.onload = () => {
+          probe.onload = probe.onerror = null;
+          card.dataset.img = url;
+          release();
+          done(url);
+        };
+        probe.onerror = () => {
+          probe.onload = probe.onerror = null;
+          next();
+        };
+        probe.src = url;
+      })();
+    });
+    drainProbeQueue();
+  });
+  COVER_PROMISES.set(item.id, p);
+  return p;
+}
+
 function probeCover(card){
   if (card._probed) return;
   card._probed = true;
-  const item = card._item;
   const img = card.querySelector("img");
   img.src = cardImg(card);
 
-  const chain = coverChain(item);
-  let i = 0;
-  (function next(){
-    if (i >= chain.length) return;
-    const url = chain[i++];
-    const probe = new Image();
-    probe.onload = () => {
-      img.src = url;
-      card.dataset.img = url;
-      if (card.classList.contains("is-focus") && card._rail === activeRail) setBackdrop(url);
-    };
-    probe.onerror = next;
-    probe.src = url;
-  })();
+  resolveCover(card).then(url => {
+    if (!url) return;
+    img.src = url;
+    if (card.classList.contains("is-focus") && card._rail === activeRail) setBackdrop(url);
+    if (edCard === card && $("#editor").open) $("#edImg").src = url;
+  });
 }
 
 function buildRail(key, cat){
@@ -2837,19 +2964,20 @@ const SORTS = {
 
 /* Orden A–Z: primero los títulos que empiezan por una letra; los que empiezan por número o símbolo
    (p. ej. "3-gatsu no Lion") van al final, ordenados entre ellos. numeric: "2" va antes que "10". */
-const startsWithLetter = (s) => /^\p{L}/u.test(fold(s).replace(/^[^\p{L}\p{N}]+/u, ""));
-const azKey = (s) => s.replace(/\s*\((?!\d{4}\))[^)]*\)/g, "").trim() || s;   // sin el alias entre paréntesis (salvo años)
+function azCompareItem(ia, ib){
+  if (ia._azLetter !== ib._azLetter) return ia._azLetter ? -1 : 1;
+  return AZ_COLLATOR.compare(ia._azKey, ib._azKey) || AZ_COLLATOR.compare(ia.title, ib.title);
+}
 function azCompare(ta, tb){
   const la = startsWithLetter(ta), lb = startsWithLetter(tb);
   if (la !== lb) return la ? -1 : 1;
-  const opt = { sensitivity: "base", ignorePunctuation: true, numeric: true };
-  return azKey(ta).localeCompare(azKey(tb), "es", opt) || ta.localeCompare(tb, "es", opt);
+  return AZ_COLLATOR.compare(azKey(ta), azKey(tb)) || AZ_COLLATOR.compare(ta, tb);
 }
 
 function sortCmp(){
   const v = (c) => view(c._item);
   switch (F.sort){
-    case "az":      return (a, b) => azCompare(a._item.title, b._item.title);
+    case "az":      return (a, b) => azCompareItem(a._item, b._item);
     case "rating":  return (a, b) => (ratingOf(v(b)) ?? -1) - (ratingOf(v(a)) ?? -1);
     case "cap":     return (a, b) => capOf(v(b)) - capOf(v(a));
     case "updated": return (a, b) => (v(b).updated || 0) - (v(a).updated || 0);
@@ -2861,6 +2989,7 @@ function applyFilters(keepScroll){
   const tokens = fold(F.q).split(/\s+/).filter(Boolean);
   const cmp = sortCmp();
   let shown = 0;
+  let firstVisibleRail = null;
 
   railsList.forEach(rail => {
     let n = 0;
@@ -2874,22 +3003,43 @@ function applyFilters(keepScroll){
         const hay = v.notes ? item._fold + " " + fold(v.notes) : item._fold;
         ok = tokens.every(t => hay.includes(t));
       }
-      card.hidden = !ok;
+      const hide = !ok;
+      if (card.hidden !== hide) card.hidden = hide;
       if (ok) n++;
     });
 
     // desempate: A–Z (letras primero) y, por último, el id → el orden nunca depende del azar
-    const list = cmp ? rail.cards.slice().sort((a, b) => cmp(a, b) || azCompare(a._item.title, b._item.title) || a._item.id.localeCompare(b._item.id)) : rail.cards;
-    list.forEach((c, i) => { c._order = i; c.style.order = i; });
+    const list = cmp ? rail.cards.slice().sort((a, b) => cmp(a, b) || azCompareItem(a._item, b._item) || a._item.id.localeCompare(b._item.id)) : rail.cards;
+    for (let i = 0; i < list.length; i++){
+      const c = list[i];
+      if (c._order !== i){ c._order = i; c.style.order = i; }
+    }
 
-    rail.section.hidden = n === 0;
+    const railHidden = n === 0;
+    if (rail.section.hidden !== railHidden) rail.section.hidden = railHidden;
+    if (!railHidden && !firstVisibleRail) firstVisibleRail = rail;
     rail.countEl.textContent = n === rail.total ? `${n} títulos` : `${n} de ${rail.total} títulos`;
-    document.querySelector(`.navpill[data-target="${rail.section.id}"]`).hidden = n === 0;
+    const pill = document.querySelector(`.navpill[data-target="${rail.section.id}"]`);
+    if (pill && pill.hidden !== railHidden) pill.hidden = railHidden;
     shown += n;
 
     if (!keepScroll) rail.scroller.scrollLeft = 0;
-    rail.refresh();
   });
+
+  // Pass 2: lee métricas y actualiza foco tras completar todas las escrituras DOM (evita layout thrashing)
+  railsList.forEach(rail => {
+    if (!rail.section.hidden) rail.refresh();
+  });
+
+  if (firstVisibleRail && (!activeRail || activeRail.section.hidden)){
+    setActiveRail(firstVisibleRail);
+    document.querySelectorAll(".navpill").forEach(p => {
+      const on = p.dataset.target === firstVisibleRail.section.id;
+      p.classList.toggle("is-current", on);
+      if (on) p.setAttribute("aria-current", "true");
+      else p.removeAttribute("aria-current");
+    });
+  }
 
   $("#empty").hidden = shown > 0;
   LAST_SHOWN = shown;
@@ -3011,22 +3161,23 @@ const Hist = (() => {
   /* ---------- sugerencias en vivo: las obras que coinciden con lo que se va escribiendo ---------- */
   const SUGMAX = 8;
   function hl(el, text, tokens){                     // resalta lo escrito, sin distinguir tildes ni mayúsculas
+    const chars = Array.from(text);
     let fs = "";
     const map = [];
-    for (let i = 0; i < text.length; i++){
-      const f = fold(text[i]);
+    for (let i = 0; i < chars.length; i++){
+      const f = fold(chars[i]);
       for (let u = 0; u < f.length; u++) map.push(i);
       fs += f;
     }
-    const on = new Array(text.length).fill(false);
+    const on = new Array(chars.length).fill(false);
     tokens.forEach(t => {
       if (!t) return;
       for (let p = fs.indexOf(t); p > -1; p = fs.indexOf(t, p + t.length)) for (let k = p; k < p + t.length; k++) on[map[k]] = true;
     });
-    for (let i = 0; i < text.length;){
+    for (let i = 0; i < chars.length;){
       let j = i;
-      while (j < text.length && on[j] === on[i]) j++;
-      const part = text.slice(i, j);
+      while (j < chars.length && on[j] === on[i]) j++;
+      const part = chars.slice(i, j).join("");
       if (on[i]){ const m = document.createElement("mark"); m.textContent = part; el.append(m); }
       else el.append(part);
       i = j;
@@ -3049,7 +3200,7 @@ const Hist = (() => {
       const rank = t.startsWith(f) ? 0 : all && t.split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(tokens[0])) ? 1 : all ? 2 : 3;
       out.push({ it, rank });
     });
-    out.sort((a, b) => a.rank - b.rank || azCompare(a.it.title, b.it.title));
+    out.sort((a, b) => a.rank - b.rank || azCompareItem(a.it, b.it));
     return { rows: out.slice(0, SUGMAX).map(o => o.it), total: out.length, tokens };
   }
   function renderSugs(s){
@@ -3075,33 +3226,20 @@ const Hist = (() => {
       return li;
     }));
   }
-  const THUMBS = new Map();                          // id → promesa con la portada real (o null): se busca una sola vez por obra
-  function realCover(card, img){                     // la miniatura usa la portada de covers/, aunque la tarjeta aún no la haya cargado
-    const known = card.dataset.img;
-    if (known && !known.startsWith("data:")){ img.src = known; return; }
-    const id = card._item.id;
-    if (!THUMBS.has(id)){
-      const chain = coverChain(card._item);
-      THUMBS.set(id, new Promise(done => {
-        let i = 0;
-        (function next(){
-          if (i >= chain.length) return done(null);
-          const url = chain[i++], p = new Image();
-          p.onload = () => { card.dataset.img = url; done(url); };
-          p.onerror = next;
-          p.src = url;
-        })();
-      }));
-    }
-    THUMBS.get(id).then(url => { if (url && img.isConnected) img.src = url; });
+  function realCover(card, img){                     // reutiliza el mismo caché unificado de portadas que los carriles
+    resolveCover(card).then(url => { if (url && img.isConnected) img.src = url; });
   }
-  function goTo(id){                                 // lleva la vista al carril de la obra elegida
+  function goTo(id){                                 // lleva la vista al carril y centra horizontalmente la obra elegida
     const card = CARD_BY_ID.get(id);
     if (!card || card.hidden) return;
     requestAnimationFrame(() => {
+      card._rail.scroller.dispatchEvent(new Event("vestigios:manual"));
       const r = card.getBoundingClientRect(), top = ($(".topbar") || {}).offsetHeight || 80;
-      if (r.top >= top && r.bottom <= innerHeight) return;           // ya se ve entera: no mover la página
-      card._rail.section.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (r.top < top || r.bottom > innerHeight){
+        card._rail.section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      card.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      setActiveRail(card._rail);
     });
   }
 
@@ -3209,8 +3347,11 @@ const Hist = (() => {
     });
 
     // al salir del bloque (Tab o clic fuera) se guarda lo buscado y se cierra el panel
+    let blurT = 0;
+    ui.wrap.addEventListener("focusin", () => clearTimeout(blurT));
     ui.wrap.addEventListener("focusout", () => {
-      setTimeout(() => { if (!ui.wrap.contains(document.activeElement)){ commit(); setOpen(false); } }, 120);
+      clearTimeout(blurT);
+      blurT = setTimeout(() => { if (!ui.wrap.contains(document.activeElement)){ commit(); setOpen(false); } }, 120);
     });
     window.addEventListener("vestigios:auth", render);
     render();
@@ -3249,13 +3390,13 @@ function buildToolbar(){
     applyFilters();
   });
 
-  const genres = [...new Set(ALL.map(i => i.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const genres = [...new Set(ALL.map(i => i.genre).filter(Boolean))].sort((a, b) => AZ_COLLATOR.compare(a, b));
   const gSel = $("#fGenre");
-  gSel.innerHTML = '<option value="">Todos los géneros</option>' + genres.map(g => `<option>${g}</option>`).join("");
+  gSel.replaceChildren(new Option("Todos los géneros", ""), ...genres.map(g => new Option(g, g)));
   gSel.addEventListener("change", () => { F.genre = gSel.value; applyFilters(); });
 
   const sSel = $("#fSort");
-  sSel.innerHTML = Object.entries(SORTS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+  sSel.replaceChildren(...Object.entries(SORTS).map(([k, l]) => new Option(l, k)));
   sSel.addEventListener("change", () => { F.sort = sSel.value; applyFilters(); });
 
   let t = 0;
@@ -3267,7 +3408,7 @@ function buildToolbar(){
   $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(syncQuery, 120); });
   Hist.init({ syncQuery });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !modalOpen){
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !anyModalOpen()){
       e.preventDefault();
       $("#q").focus();
     }
@@ -3299,7 +3440,7 @@ function mergeRemote(remote){
     if (!cur || (clean.updated || 0) > (cur.updated || 0)){ STATE[id] = clean; n++; }
   });
   if (n){
-    flushState();
+    flushState(true);
     CARD_BY_ID.forEach(renderCard);
     updateStats();
     applyFilters(true);
@@ -3312,12 +3453,18 @@ window.vestigiosProgress = {
   ready: new Promise(res => { PROGRESS_READY = res; }),
   get: () => STATE,
   merge: mergeRemote,
-  clear(){ STATE = {}; flushState(); CARD_BY_ID.forEach(renderCard); updateStats(); applyFilters(true); },
+  clear(){ STATE = {}; flushState(true); CARD_BY_ID.forEach(renderCard); updateStats(); applyFilters(true); },
   toast,
 };
 
 let modalOpen = false;
+let loginOpen = false;
+const anyModalOpen = () => modalOpen || loginOpen;
 let edCard = null, edDirty = false;
+window.addEventListener("vestigios:modal", (e) => {
+  loginOpen = !!(e.detail && e.detail.open);
+  Drift.kick();
+});
 
 function onItemChanged(item){
   const card = CARD_BY_ID.get(item.id);
@@ -3347,8 +3494,10 @@ function fillEditor(){
 }
 
 function openEditor(card){
+  if (loginOpen) return;
   edCard = card;
   edDirty = false;
+  probeCover(card);
   fillEditor();
   modalOpen = true;
   document.body.classList.add("is-modal");
@@ -3363,6 +3512,7 @@ function setupEditor(){
   ed.addEventListener("close", () => {
     modalOpen = false;
     document.body.classList.remove("is-modal");
+    Drift.kick();
     if (edCard){
       if (!edCard.hidden) edCard.focus({ preventScroll: true });
       if (edDirty) applyFilters(true);
@@ -3396,8 +3546,12 @@ function setupEditor(){
     fillMeta();
   };
   $("#edCap").addEventListener("input", (e) => {
-    const n = parseFloat(e.target.value);
-    setCap(isNaN(n) ? null : Math.max(0, n));
+    const raw = e.target.value.trim();
+    if (!raw){ setCap(null); return; }
+    let n = parseFloat(raw);
+    if (isNaN(n)){ setCap(null); return; }
+    if (n < 0){ n = 0; e.target.value = "0"; }
+    setCap(n);
   });
   $("#edCapPlus").addEventListener("click", () => {
     const n = Math.floor(capOf(cur())) + 1;
@@ -3411,17 +3565,30 @@ function setupEditor(){
   });
 
   $("#edTotal").addEventListener("input", (e) => {
-    const n = parseFloat(e.target.value);
-    patch(item(), { total: isNaN(n) || n <= 0 ? null : n });
+    const raw = e.target.value.trim();
+    const n = parseFloat(raw);
+    if (!raw || isNaN(n) || n <= 0){
+      if (!isNaN(n) && n < 0) e.target.value = "";
+      patch(item(), { total: null });
+    } else {
+      patch(item(), { total: n });
+    }
+    fillMeta();
   });
   $("#edRating").addEventListener("input", (e) => {
-    let n = parseFloat(e.target.value);
-    if (isNaN(n)) n = null;
+    const raw = e.target.value.trim();
+    let n = parseFloat(raw);
+    if (!raw || isNaN(n)) n = null;
     else if (n > 10){ n = 10; e.target.value = "10"; }
     else if (n < 0){ n = 0; e.target.value = "0"; }
+    else n = Math.round(n * 10) / 10;
     patch(item(), { rating: n });
+    fillMeta();
   });
-  $("#edNotes").addEventListener("input", (e) => patch(item(), { notes: e.target.value.slice(0, 500) }));
+  $("#edNotes").addEventListener("input", (e) => {
+    patch(item(), { notes: e.target.value.slice(0, 500) });
+    fillMeta();
+  });
 
   $("#edReset").addEventListener("click", () => {
     STATE[item().id] = { del: true, updated: Date.now() };   // lápida: así el reset también viaja a la nube
@@ -3437,7 +3604,7 @@ function setupEditor(){
     $("#edReset").hidden = !hasOwn(item().id);
   }
 
-  $("#edStatus").innerHTML = STATUSES.map(s => `<option>${s}</option>`).join("");
+  $("#edStatus").replaceChildren(...STATUSES.map(s => new Option(s, s)));
 }
 
 let activeLayer = "A";
@@ -3450,7 +3617,7 @@ function setBackdrop(url){
   const incoming = activeLayer === "A" ? backdropB : backdropA;
   const outgoing = activeLayer === "A" ? backdropA : backdropB;
 
-  incoming.style.backgroundImage = `url("${url}")`;
+  incoming.style.backgroundImage = `url("${String(url).replace(/"/g, "%22")}")`;
   requestAnimationFrame(() => {
     incoming.classList.add("is-active");
     outgoing.classList.remove("is-active");
@@ -3464,62 +3631,176 @@ function setActiveRail(rail){
   if (rail.focusedImg) setBackdrop(rail.focusedImg);
 }
 
-function attachParallax(card){
-  const media = card.querySelector(".card__media");
-  const img = card.querySelector("img");
+/* Parallax delegado por riel (solo dispositivos con cursor preciso, throttled a rAF) */
+const CAN_HOVER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+function attachRailParallax(scroller){
+  if (!CAN_HOVER) return;
+  let curCard = null, curMedia = null, curImg = null, curRect = null;
+  let rafId = 0, lastX = 0, lastY = 0;
 
-  card.addEventListener("mousemove", (e) => {
-    const r = media.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width - 0.5;
-    const py = (e.clientY - r.top) / r.height - 0.5;
-    img.style.setProperty("--px", `${(-px * 12).toFixed(1)}px`);
-    img.style.setProperty("--py", `${(-py * 12).toFixed(1)}px`);
-    media.style.setProperty("--rx", `${(px * 8).toFixed(2)}deg`);
-    media.style.setProperty("--ry", `${(-py * 8).toFixed(2)}deg`);
-  });
+  function resetCard(){
+    if (curImg){ curImg.style.setProperty("--px", "0px"); curImg.style.setProperty("--py", "0px"); }
+    if (curMedia){ curMedia.style.setProperty("--rx", "0deg"); curMedia.style.setProperty("--ry", "0deg"); }
+    curCard = curMedia = curImg = curRect = null;
+  }
 
-  card.addEventListener("mouseleave", () => {
-    img.style.setProperty("--px", `0px`);
-    img.style.setProperty("--py", `0px`);
-    media.style.setProperty("--rx", `0deg`);
-    media.style.setProperty("--ry", `0deg`);
-  });
+  function apply(){
+    rafId = 0;
+    if (!curMedia || !curImg || !curRect || !curRect.width || !curRect.height) return;
+    const px = (lastX - curRect.left) / curRect.width - 0.5;
+    const py = (lastY - curRect.top) / curRect.height - 0.5;
+    curImg.style.setProperty("--px", `${(-px * 12).toFixed(1)}px`);
+    curImg.style.setProperty("--py", `${(-py * 12).toFixed(1)}px`);
+    curMedia.style.setProperty("--rx", `${(px * 8).toFixed(2)}deg`);
+    curMedia.style.setProperty("--ry", `${(-py * 8).toFixed(2)}deg`);
+  }
+
+  scroller.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const card = e.target.closest(".card");
+    if (card !== curCard){
+      resetCard();
+      if (card){
+        curCard = card;
+        curMedia = card.querySelector(".card__media");
+        curImg = card.querySelector("img");
+        curRect = curMedia ? curMedia.getBoundingClientRect() : null;
+      }
+    }
+    if (!curCard) return;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (!rafId) rafId = requestAnimationFrame(apply);
+  }, { passive: true });
+
+  scroller.addEventListener("pointerleave", () => {
+    if (rafId){ cancelAnimationFrame(rafId); rafId = 0; }
+    resetCard();
+  }, { passive: true });
+
+  scroller.addEventListener("scroll", () => { curRect = null; if (curMedia) curRect = curMedia.getBoundingClientRect(); }, { passive: true });
 }
+
+/* Coordinador único de deriva automática: 0 rAF cuando la pestaña está oculta, hay modal o todos los rieles están pausados */
+const Drift = (() => {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const runners = [];
+  let rafId = 0;
+  let resumeTimer = 0;
+
+  function tick(t){
+    rafId = 0;
+    if (reduced || document.hidden || anyModalOpen()) return;
+    let active = false;
+    let nextWake = Infinity;
+    for (const r of runners){
+      const wake = r.step(t);
+      if (wake === 0) active = true;
+      else if (wake < nextWake) nextWake = wake;
+    }
+    if (active){
+      rafId = requestAnimationFrame(tick);
+    } else if (isFinite(nextWake)){
+      clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(kick, Math.max(16, Math.ceil(nextWake - performance.now())));
+    }
+  }
+
+  function kick(){
+    if (reduced || rafId || document.hidden || anyModalOpen()) return;
+    const now = performance.now();
+    if (runners.some(r => r.canRun(now))) rafId = requestAnimationFrame(tick);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden){
+      if (rafId){ cancelAnimationFrame(rafId); rafId = 0; }
+      clearTimeout(resumeTimer);
+      runners.forEach(r => r.resetClock());
+    } else {
+      kick();
+    }
+  });
+
+  return {
+    add(r){ if (!reduced) runners.push(r); },
+    kick,
+    reduced,
+  };
+})();
 
 function setupRail(rail, index){
   const { scroller, section, cards } = rail;
   if (!cards.length) return;
 
-  /* --- foco: sin leer el layout en cada frame ---------------------------
-     Las posiciones se miden una vez (y al filtrar/redimensionar). Después el
-     foco sale de scrollLeft, y solo se escribe en las tarjetas que cambian. */
+  attachRailParallax(scroller);
+
+  /* --- foco: ventana deslizante O(log N + K) sin leer layout por frame --- */
   let vis = cards.slice();           // tarjetas visibles, en el orden en que se ven
   let metrics = [];
+  let activeIndices = new Set();     // índices que actualmente no son is-far o tienen --focus > 0
 
   function measure(){
-    const pad = parseFloat(getComputedStyle(cards[0]).paddingLeft) || 0;
+    if (!vis.length){ metrics = []; activeIndices.clear(); return; }
+    const pad = parseFloat(getComputedStyle(vis[0]).paddingLeft) || 0;
     metrics = vis.map(c => ({ c, mid: c.offsetLeft + pad + (c.offsetWidth - pad) / 2, f: -1, far: null }));
+    activeIndices.clear();
+    // Marca todas inicialmente para que el primer update sincronice is-far correctamente
+    for (let i = 0; i < metrics.length; i++) activeIndices.add(i);
+  }
+
+  function lowerBound(arr, target){
+    let lo = 0, hi = arr.length;
+    while (lo < hi){
+      const mid = (lo + hi) >>> 1;
+      if (arr[mid].mid < target) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  function applyMetric(m, idx, center, half, nextActive){
+    const dist = Math.abs(center - m.mid);
+    const far = dist > half * 2.4;
+    if (far !== m.far){ m.c.classList.toggle("is-far", far); m.far = far; }
+    if (rail.near && !m.c._probed && dist < half * 1.5) probeCover(m.c);
+
+    const raw = Math.max(0, 1 - dist / half);
+    const norm = Math.round(raw * 100) / 100;
+    if (m.f < 0 || Math.abs(norm - m.f) >= 0.008){
+      m.c.style.setProperty("--focus", norm.toFixed(2));
+      m.f = norm;
+    }
+    if (!far || norm > 0) nextActive.add(idx);
+    return raw;
   }
 
   function update(){
     const half = scroller.clientWidth / 2;
     if (!half || !metrics.length) return;
     const center = scroller.scrollLeft + half;
+    const margin = half * 2.6;
+    const start = Math.max(0, lowerBound(metrics, center - margin) - 1);
+    const end = Math.min(metrics.length - 1, lowerBound(metrics, center + margin));
+
+    const nextActive = new Set();
     let best = null, bestVal = -1;
 
-    for (const m of metrics){
-      const dist = Math.abs(center - m.mid);
-      const far = dist > half * 2.4;                // fuera de pantalla: no se pinta
-      if (far !== m.far){ m.c.classList.toggle("is-far", far); m.far = far; }
-      if (rail.near && !m.c._probed && dist < half * 1.5) probeCover(m.c);
-
-      const norm = Math.max(0, 1 - dist / half);
-      if (norm !== m.f){
-        m.c.style.setProperty("--focus", norm.toFixed(3));
-        m.f = norm;
+    // 1. Limpia tarjetas que salieron de la ventana activa
+    activeIndices.forEach(idx => {
+      if (idx < start || idx > end){
+        const m = metrics[idx];
+        if (m) applyMetric(m, idx, center, half, nextActive);
       }
-      if (norm > bestVal){ bestVal = norm; best = m.c; }
+    });
+
+    // 2. Actualiza solo la ventana visible [start..end]
+    for (let idx = start; idx <= end; idx++){
+      const m = metrics[idx];
+      const raw = applyMetric(m, idx, center, half, nextActive);
+      if (raw > bestVal){ bestVal = raw; best = m.c; }
     }
+    activeIndices = nextActive;
 
     if (best && bestVal > 0.72){
       if (rail.focusCard !== best){
@@ -3544,6 +3825,7 @@ function setupRail(rail, index){
     }
     measure();
     update();
+    Drift.kick();
   }
   rail.refresh = refresh;
 
@@ -3555,8 +3837,6 @@ function setupRail(rail, index){
     }
   }, { passive: true });
 
-  window.addEventListener("resize", refresh);
-  window.addEventListener("load", refresh);
   refresh();
 
   // portadas: solo se buscan cuando el riel está cerca de la pantalla
@@ -3596,83 +3876,128 @@ function setupRail(rail, index){
 
   scroller.addEventListener("pointerenter", () => setActiveRail(rail));
 
-  /* --- entrada escalonada: la primera vez que el riel aparece ----------- */
+  /* --- entrada escalonada: solo las primeras 14 tarjetas animan transición; el resto entra al instante --- */
   const reveal = new IntersectionObserver((entries) => {
     if (!entries.some(e => e.isIntersecting)) return;
-    cards.forEach((card, i) => {
-      const delay = Math.min(i, 14) * 45;         // tope: en rieles largos no se espera
-      card.style.transitionDelay = `${delay}ms`;
-      requestAnimationFrame(() => card.style.setProperty("--enter", 1));
-      setTimeout(() => { card.style.transitionDelay = ""; }, 600 + delay);
-    });
+    const staggerCount = Math.min(cards.length, 14);
+    for (let i = 0; i < cards.length; i++){
+      const card = cards[i];
+      if (i < staggerCount){
+        const delay = i * 45;
+        card.classList.add("is-entering");
+        card.style.transitionDelay = `${delay}ms`;
+        requestAnimationFrame(() => card.style.setProperty("--enter", 1));
+        setTimeout(() => { card.style.transitionDelay = ""; card.classList.remove("is-entering"); }, 420 + delay);
+      } else {
+        card.style.setProperty("--enter", 1);
+      }
+    }
     reveal.disconnect();
   }, { threshold: 0.1 });
   reveal.observe(section);
 
-  /* --- deriva automática -------------------------------------------------
-     Lenta y continua. Se pausa con hover, toque, foco, pestaña oculta, riel
-     fuera de pantalla, ficha abierta, o si alguien mueve el riel a mano. El
-     snap solo se activa mientras se interactúa con toque/teclado. */
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  /* --- deriva automática coordinada ------------------------------------- */
+  if (Drift.reduced) return;
 
-  const state = { hover: false, touch: false, focus: false, hidden: document.hidden, visible: true, until: 0 };
-  const isPaused = (t) => modalOpen || state.hover || state.touch || state.focus || state.hidden || !state.visible || t < state.until;
+  const state = { hover: false, touch: false, focus: false, visible: false, until: performance.now() + index * 900 };
   const snap = (on) => { scroller.style.scrollSnapType = on ? "x mandatory" : "none"; };
+  let touchTimer = 0;
+  let resetTimer = 0;
+  let last = null;
+  let resetting = false;
+  let pos = scroller.scrollLeft;
+  const SPEED = 26;                    // px/s
 
-  scroller.addEventListener("vestigios:manual", () => { state.until = performance.now() + 3000; });
-  scroller.addEventListener("pointerenter", () => { state.hover = true; });
-  scroller.addEventListener("pointerleave", () => { state.hover = false; });
-  scroller.addEventListener("touchstart", () => { state.touch = true; snap(true); }, { passive: true });
-  scroller.addEventListener("touchend", () => setTimeout(() => {
-    state.touch = false;
-    if (!state.focus) snap(false);
-  }, 1500), { passive: true });
-  scroller.addEventListener("focusin", () => { state.focus = true; snap(true); });
+  const cancelReset = () => {
+    if (resetTimer){ clearTimeout(resetTimer); resetTimer = 0; resetting = false; }
+  };
+
+  scroller.addEventListener("vestigios:manual", () => { cancelReset(); state.until = performance.now() + 3000; last = null; });
+  scroller.addEventListener("pointerenter", () => { state.hover = true; last = null; });
+  scroller.addEventListener("pointerleave", () => { state.hover = false; Drift.kick(); });
+  scroller.addEventListener("touchstart", () => {
+    clearTimeout(touchTimer);
+    cancelReset();
+    state.touch = true;
+    last = null;
+    snap(true);
+  }, { passive: true });
+  scroller.addEventListener("touchend", () => {
+    clearTimeout(touchTimer);
+    touchTimer = setTimeout(() => {
+      state.touch = false;
+      if (!state.focus) snap(false);
+      Drift.kick();
+    }, 1500);
+  }, { passive: true });
+  scroller.addEventListener("focusin", () => { cancelReset(); state.focus = true; last = null; snap(true); });
   scroller.addEventListener("focusout", (e) => {
-    if (scroller.contains(e.relatedTarget)) return;     // el foco sigue dentro del riel
+    if (scroller.contains(e.relatedTarget)) return;
     state.focus = false;
     if (!state.touch) snap(false);
+    Drift.kick();
   });
-  document.addEventListener("visibilitychange", () => { state.hidden = document.hidden; });
 
   new IntersectionObserver(
-    ([entry]) => { state.visible = entry.isIntersecting; },
+    ([entry]) => {
+      state.visible = entry.isIntersecting;
+      if (!state.visible) last = null;
+      else Drift.kick();
+    },
     { threshold: 0.2 }
   ).observe(section);
 
   snap(false);
 
-  const SPEED = 26;                    // px/s
-  let last = null;
-  let resetting = false;
-  let pos = scroller.scrollLeft;       // posición propia en coma flotante (scrollLeft se redondea al leerlo)
+  const isHardPaused = () => resetting || section.hidden || state.hover || state.touch || state.focus || !state.visible;
 
-  function frame(t){
-    requestAnimationFrame(frame);
-    if (resetting || isPaused(t)){ last = null; return; }
-    if (last === null){ last = t; pos = scroller.scrollLeft; return; }
+  Drift.add({
+    resetClock(){ last = null; },
+    canRun(now){
+      if (isHardPaused()) return false;
+      if (scroller.scrollWidth - scroller.clientWidth <= 1) return false;
+      return now >= state.until;
+    },
+    step(t){
+      if (isHardPaused()){ last = null; return Infinity; }
+      const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+      if (maxScroll <= 1){ last = null; return Infinity; }
+      if (t < state.until){ last = null; return state.until; }
 
-    const dt = Math.min((t - last) / 1000, 0.1);
-    last = t;
+      if (last === null){ last = t; pos = scroller.scrollLeft; return 0; }
+      const dt = Math.min((t - last) / 1000, 0.1);
+      last = t;
 
-    const maxScroll = scroller.scrollWidth - scroller.clientWidth;
-    if (maxScroll <= 0) return;
+      // alguien movió el riel por su cuenta: no pelear con él
+      if (Math.abs(scroller.scrollLeft - pos) > 3){
+        state.until = t + 2500;
+        last = null;
+        return state.until;
+      }
 
-    // alguien movió el riel por su cuenta: no pelear con él
-    if (Math.abs(scroller.scrollLeft - pos) > 3){ state.until = t + 2500; last = null; return; }
+      if (pos >= maxScroll - 1){
+        resetting = true;
+        const endPos = pos;
+        resetTimer = setTimeout(() => {
+          resetTimer = 0;
+          resetting = false;
+          if (!state.hover && !state.touch && !state.focus && !anyModalOpen() && Math.abs(scroller.scrollLeft - endPos) <= 3){
+            scroller.scrollLeft = 0;
+            pos = 0;
+          }
+          last = null;
+          Drift.kick();
+        }, 1600);
+        return Infinity;
+      }
 
-    if (pos >= maxScroll - 1){
-      // fin del riel: espera un momento y vuelve al inicio de golpe
-      resetting = true;
-      setTimeout(() => { scroller.scrollLeft = 0; pos = 0; last = null; resetting = false; }, 1600);
-      return;
-    }
-    pos += SPEED * dt;
-    scroller.scrollLeft = pos;
-  }
+      pos += SPEED * dt;
+      scroller.scrollLeft = pos;
+      return 0;
+    },
+  });
 
-  // cada riel arranca en un instante distinto para que no se muevan al unísono
-  setTimeout(() => requestAnimationFrame(frame), index * 900);
+  setTimeout(() => Drift.kick(), index * 900);
 }
 
 function attachSectionObserver(railsById){
@@ -3685,7 +4010,8 @@ function attachSectionObserver(railsById){
       pills.forEach(p => {
         const on = p.dataset.target === entry.target.id;
         p.classList.toggle("is-current", on);
-        if (on) current = p;
+        if (on){ p.setAttribute("aria-current", "true"); current = p; }
+        else p.removeAttribute("aria-current");
       });
       // en pantallas chicas el nav se desplaza: mantener la pestaña activa a la vista
       if (current){
@@ -3717,9 +4043,19 @@ function init(){
     const rail = buildRail(key, cat);
     railsList.push(rail);
     railsById.set(`rail-${key}`, rail);
-    rail.cards.forEach(attachParallax);
     setupRail(rail, i);
   });
+
+  let resizeRaf = 0;
+  const refreshAllRails = () => {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      railsList.forEach(r => r.refresh());
+    });
+  };
+  window.addEventListener("resize", refreshAllRails, { passive: true });
+  window.addEventListener("load", refreshAllRails);
 
   updateStats();
   attachSectionObserver(railsById);
@@ -3796,6 +4132,7 @@ function openLogin(){
   el.login.hidden = false;
   lockables().forEach(n => n && (n.inert = true));
   document.body.style.overflow = "hidden";
+  window.dispatchEvent(new CustomEvent("vestigios:modal", { detail: { open: true } }));
   el.email.focus();
 }
 function closeLogin(){
@@ -3805,6 +4142,7 @@ function closeLogin(){
   document.body.style.overflow = "";
   el.pass.value = "";
   setMode("login");
+  window.dispatchEvent(new CustomEvent("vestigios:modal", { detail: { open: false } }));
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 
@@ -3865,7 +4203,7 @@ el.form.addEventListener("submit", async (e) => {
       setMsg("Si el correo tiene una cuenta, te llegará un enlace para restablecerla. Mira también en spam.", "ok");
     }
   }catch(err){ fail(err); }
-  busy(false);
+  finally{ busy(false); }
 });
 
 el.google.addEventListener("click", async () => {
@@ -3877,7 +4215,7 @@ el.google.addEventListener("click", async () => {
     provider.setCustomParameters({ prompt: "select_account" });
     await A.signInWithPopup(auth, provider);
   }catch(err){ fail(err); }
-  busy(false);
+  finally{ busy(false); }
 });
 
 el.toggle.addEventListener("click", () => setMode(MODES[mode].next));
@@ -3935,7 +4273,7 @@ const Cloud = (() => {
   const GUEST = "Progreso guardado solo en este navegador · entra para guardarlo en tu cuenta";
   const note = (t) => { const n = document.getElementById("syncNote"); if (n) n.textContent = t; };
   const prog = () => window.vestigiosProgress;
-  let L = null, lib = null, ref = null, unsub = null, uid = null, timer = 0, pushed = {};
+  let L = null, lib = null, ref = null, unsub = null, uid = null, lastUid = null, timer = 0, pushed = {};
   let hPushed = {}, hCleared = 0, hTimer = 0;       // historial de búsqueda: lo ya subido (clave → fecha) y la última marca de "borrar todo"
   const hist = () => window.vestigiosHistory;
 
@@ -3951,7 +4289,7 @@ const Cloud = (() => {
     const out = {}, prev = {};
     for (const [id, s] of Object.entries(p.get())){
       const u = (s && s.updated) || 0;
-      if (u > (pushed[id] || 0)){ out[id] = JSON.parse(JSON.stringify(s)); prev[id] = pushed[id]; pushed[id] = u; }
+      if (u > (pushed[id] || 0)){ out[id] = JSON.parse(JSON.stringify(s)); prev[id] = pushed[id] || 0; pushed[id] = u; }
     }
     const ids = Object.keys(out);
     if (!ids.length) return;
@@ -3962,7 +4300,8 @@ const Cloud = (() => {
     }catch(err){
       console.error("[VESTIGIOS] firestore:", err);
       if (uid !== myUid) return;
-      ids.forEach(id => { pushed[id] = prev[id]; });      // se reintenta en el próximo cambio
+      // Solo revierte los timestamps que coincidían con este envío fallido (evita pisar envíos más nuevos)
+      ids.forEach(id => { if (pushed[id] === (out[id].updated || 0)) pushed[id] = prev[id]; });
       note(why(err));
     }
   }
@@ -3983,16 +4322,19 @@ const Cloud = (() => {
     const busquedas = { items };
     if (sendCleared){ busquedas.cleared = cur.cleared; paths.push(new L.FieldPath("busquedas", "cleared")); }
 
-    const myUid = uid, backup = { p: Object.assign({}, hPushed), c: hCleared };
-    Object.entries(set).forEach(([k, e]) => { hPushed[k] = e.t; });
-    gone.forEach(k => { delete hPushed[k]; });
+    const myUid = uid;
+    const prevSet = {}, prevGone = {}, prevCleared = hCleared;
+    Object.entries(set).forEach(([k, e]) => { prevSet[k] = hPushed[k] || 0; hPushed[k] = e.t; });
+    gone.forEach(k => { prevGone[k] = hPushed[k]; delete hPushed[k]; });
     if (sendCleared) hCleared = cur.cleared;
     try{
       await L.setDoc(ref, { busquedas }, { mergeFields: paths });
     }catch(err){
       console.error("[VESTIGIOS] firestore (historial):", err);
       if (uid !== myUid) return;
-      hPushed = backup.p; hCleared = backup.c;                                   // se reintenta en el próximo cambio
+      Object.entries(set).forEach(([k, e]) => { if (hPushed[k] === e.t) hPushed[k] = prevSet[k]; });
+      gone.forEach(k => { if (hPushed[k] === undefined) hPushed[k] = prevGone[k]; });
+      if (sendCleared && hCleared === cur.cleared) hCleared = prevCleared;
     }
   }
 
@@ -4011,8 +4353,9 @@ const Cloud = (() => {
       lib = lib || import(SDK + "firebase-firestore.js");
       L = await lib;
       if (uid !== myUid) return;
-      let before = null;
-      try{ before = localStorage.getItem(KEY); localStorage.setItem(KEY, myUid); }catch(e){}
+      let before = lastUid;
+      try{ before = localStorage.getItem(KEY) || before; localStorage.setItem(KEY, myUid); }catch(e){}
+      lastUid = myUid;
       if (before && before !== myUid){ p.clear(); const h0 = hist(); if (h0) h0.reset(); }   // otra cuenta usó este navegador: no mezclar
       ref = L.doc(L.getFirestore(fb.app), "users", myUid);
       unsub = L.onSnapshot(ref, (snap) => {
@@ -4047,7 +4390,10 @@ const Cloud = (() => {
     clearTimeout(timer);
     timer = setTimeout(push, 700);
   });
-  window.addEventListener("pagehide", () => { clearTimeout(timer); push(); clearTimeout(hTimer); pushHist(); });
+  const flushCloud = () => { clearTimeout(timer); push(); clearTimeout(hTimer); pushHist(); };
+  window.addEventListener("pagehide", flushCloud);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flushCloud(); });
+  window.addEventListener("online", () => { if (ref && uid){ push(); pushHist(); } });
   window.addEventListener("vestigios:histchanged", () => {
     if (!ref) return;
     clearTimeout(hTimer);
