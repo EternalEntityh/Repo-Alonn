@@ -9,6 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+@property --focus{
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --enter{
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 :root{
   color-scheme: dark;
 
@@ -94,13 +105,19 @@ body.is-hidden .card.is-focus .card__spine{
 .backdrop__layer{
   position: absolute;
   inset: -6%;
+  width: 112%;
+  height: 112%;
+  display: block;
+  object-fit: cover;
   background-size: cover;
   background-position: center;
-  filter: blur(46px) saturate(.88) brightness(.5);
-  transform: scale(1.08);
+  transform: scale(1.04);
   opacity: 0;
   transition: opacity var(--t-slow) var(--ease);
   will-change: opacity;
+}
+.backdrop__layer.is-fallback{
+  filter: blur(28px) saturate(.88) brightness(.5);
 }
 .backdrop__layer.is-active{ opacity: 1; z-index: 1; }
 
@@ -138,10 +155,11 @@ body.is-hidden .card.is-focus .card__spine{
   align-items: center;
   gap: var(--gap-l);
   padding: 18px clamp(20px, 4vw, 56px);
-  background: linear-gradient(180deg, rgba(10,10,11,.85) 0%, rgba(10,10,11,.55) 70%, transparent 100%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(180deg, rgba(10,10,11,.88) 0%, rgba(10,10,11,.62) 72%, rgba(10,10,11,.22) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
+  contain: layout style;
 }
 
 .topbar__brand{
@@ -391,10 +409,16 @@ main{
   transition: transform 340ms var(--ease), opacity 340ms var(--ease);
 }
 
+.card{
+  min-height: calc((var(--card-w) - 14px) * 1.5 + 48px);
+}
+.card:not(.is-far){
+  will-change: transform, opacity;
+}
 .card.is-far:not([tabindex="0"]){
   visibility: hidden;
   content-visibility: auto;
-  contain-intrinsic-size: var(--card-w) calc(var(--card-w) * 1.5 + 52px);
+  contain-intrinsic-size: var(--card-w) calc((var(--card-w) - 14px) * 1.5 + 48px);
 }
 
 .card__spine{
@@ -405,14 +429,17 @@ main{
   width: 2px;
   border-radius: 0;
   background: var(--silver-dim);
-  opacity: calc(var(--focus) * 1);
+  opacity: 0;
   transition: opacity var(--t-fast) var(--ease);
 }
-/* el brillo "respira" solo en la tarjeta enfocada: animar el box-shadow de cientos de spines tumbaba los fps */
-.card.is-focus .card__spine{ animation: spineBreathe 4.5s ease-in-out infinite; }
+/* el brillo "respira" solo en la tarjeta enfocada, sin depender de herencia de --focus */
+.card.is-focus .card__spine{
+  opacity: 1;
+  animation: spineBreathe 4.5s ease-in-out infinite;
+}
 @keyframes spineBreathe{
-  0%, 100%{ box-shadow: 0 0 12px 1px rgba(255,255,255, calc(var(--focus) * .5)); }
-  50%{      box-shadow: 0 0 20px 2px rgba(255,255,255, calc(var(--focus) * .75)); }
+  0%, 100%{ box-shadow: 0 0 12px 1px rgba(255,255,255, .48); }
+  50%{      box-shadow: 0 0 20px 2px rgba(255,255,255, .72); }
 }
 
 .card__media{
@@ -976,6 +1003,11 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
     inset: 0;
     animation: none;
   }
+  .topbar{
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: linear-gradient(180deg, rgba(10,10,11,.95) 0%, rgba(10,10,11,.86) 80%, rgba(10,10,11,.72) 100%);
+  }
 }
 
 @media (max-width: 1024px){
@@ -1000,7 +1032,7 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 
 @media (max-width: 600px){
   :root{ --card-w: 176px; }
-  .card{ padding-left: 10px; }
+  .card{ padding-left: 10px; min-height: calc((var(--card-w) - 10px) * 1.5 + 46px); }
   .rail__scroller{
     gap: 16px;
     padding: 20px 16px 28px;
@@ -1042,10 +1074,10 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 </head>
 <body>
 
-  <!-- Fondo dinámico: dos capas para crossfade suave -->
+  <!-- Fondo dinámico: dos capas canvas de baja resolución pre-desenfocadas para crossfade suave en GPU -->
   <div class="backdrop" aria-hidden="true">
-    <div class="backdrop__layer" id="backdropA"></div>
-    <div class="backdrop__layer" id="backdropB"></div>
+    <canvas class="backdrop__layer" id="backdropA" width="160" height="90"></canvas>
+    <canvas class="backdrop__layer" id="backdropB" width="160" height="90"></canvas>
     <div class="backdrop__grain"></div>
     <div class="backdrop__vignette"></div>
   </div>
@@ -2683,6 +2715,7 @@ function loadState(){
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid state");
     const clean = {};
     for (const [id, s] of Object.entries(parsed)){
+      if (id === "__proto__" || id === "constructor" || id === "prototype") continue;
       const c = sanitize(s);
       if (Object.keys(c).length) clean[id] = c;
     }
@@ -2741,32 +2774,51 @@ function toast(msg){
 const CARD_BY_ID = new Map();
 const railsList = [];
 
+const CARD_TPL = document.createElement("template");
+CARD_TPL.innerHTML = `
+  <div class="card__spine"></div>
+  <div class="card__media">
+    <img alt="" decoding="async" draggable="false">
+    <div class="card__shade"></div>
+    <span class="card__badge" hidden></span>
+    <div class="card__status"></div>
+    <div class="card__bar" hidden><i></i></div>
+  </div>
+  <h3 class="card__title"></h3>
+  <p class="card__sub"></p>
+`;
+
 function buildCard(item){
   const card = document.createElement("article");
   card.className = "card";
   card.setAttribute("role", "button");
   card.tabIndex = -1;                // un solo tab-stop por riel (ver setupRail)
   card._item = item;
-
-  card.innerHTML = `
-    <div class="card__spine"></div>
-    <div class="card__media">
-      <img alt="" decoding="async" draggable="false">
-      <div class="card__shade"></div>
-      <span class="card__badge" hidden></span>
-      <div class="card__status"></div>
-      <div class="card__bar" hidden><i></i></div>
-    </div>
-    <h3 class="card__title"></h3>
-    <p class="card__sub"></p>
-  `;
-  card.querySelector("img").alt = item.title;
-  card.querySelector(".card__sub").textContent =
-    [item.sub || item.genre, item.year].filter(Boolean).join(" · ");
+  card._hydrated = false;
 
   CARD_BY_ID.set(item.id, card);
-  renderCard(card);
+  renderCard(card);                  // actualiza aria-label sin montar aún los 10 nodos internos
   return card;
+}
+
+function hydrateCard(card){
+  if (card._hydrated) return;
+  card._hydrated = true;
+  const item = card._item;
+  card.appendChild(CARD_TPL.content.cloneNode(true));
+  const img = card.querySelector("img");
+  img.alt = item.title;
+  if (card.dataset.img) img.src = card.dataset.img;
+  card.querySelector(".card__sub").textContent =
+    [item.sub || item.genre, item.year].filter(Boolean).join(" · ");
+  renderCard(card);
+}
+
+function dehydrateCard(card){
+  if (!card._hydrated || card.tabIndex === 0 || card === edCard || card.classList.contains("is-focus")) return;
+  card._hydrated = false;
+  card._probed = false;
+  card.replaceChildren();
 }
 
 /* Parte de la tarjeta que depende del progreso (se repinta al editar) */
@@ -2775,10 +2827,13 @@ function renderCard(card){
   const r = ratingOf(v), cap = capOf(v), total = totalOf(v);
   const status = v.status || "Pendiente";
 
+  const showCap = cap > 1 || (cap > 0 && status !== "Pendiente");
   card.setAttribute("aria-label", [
-    item.title, status, cap > 1 ? `capítulo ${cap}` : null,
+    item.title, status, showCap ? `capítulo ${cap}` : null,
     r != null ? `nota ${fmt(r)}` : null, v.fav ? "favorito" : null,
   ].filter(Boolean).join(", "));
+
+  if (!card._hydrated) return;
 
   const badge = card.querySelector(".card__badge");
   badge.hidden = r == null;
@@ -2788,7 +2843,7 @@ function renderCard(card){
   st.textContent = "";
   const b = document.createElement("b");
   b.textContent = STATUS_ICON[status] || "•";
-  st.append(b, ` ${status}${cap > 1 ? ` · cap ${cap}${total ? "/" + total : ""}` : ""}`);
+  st.append(b, ` ${status}${showCap ? ` · cap ${cap}${total ? "/" + total : ""}` : ""}`);
 
   const p = total && cap ? Math.min(1, cap / total) : 0;
   const bar = card.querySelector(".card__bar");
@@ -2860,14 +2915,16 @@ function resolveCover(card){
 }
 
 function probeCover(card){
+  if (!card._hydrated) hydrateCard(card);
   if (card._probed) return;
   card._probed = true;
   const img = card.querySelector("img");
-  img.src = cardImg(card);
+  if (img) img.src = cardImg(card);
 
   resolveCover(card).then(url => {
     if (!url) return;
-    img.src = url;
+    const curImg = card._hydrated ? card.querySelector("img") : null;
+    if (curImg) curImg.src = url;
     if (card.classList.contains("is-focus") && card._rail === activeRail) setBackdrop(url);
     if (edCard === card && $("#editor").open) $("#edImg").src = url;
   });
@@ -2928,7 +2985,17 @@ function buildNav(){
     pill.textContent = cat.label;
     pill.dataset.target = `rail-${key}`;
     pill.addEventListener("click", () => {
-      document.getElementById(`rail-${key}`).scrollIntoView({ behavior: "smooth", block: "start" });
+      const targetId = `rail-${key}`;
+      const sec = document.getElementById(targetId);
+      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      navEl.querySelectorAll(".navpill").forEach(p => {
+        const on = p === pill;
+        p.classList.toggle("is-current", on);
+        if (on) p.setAttribute("aria-current", "true");
+        else p.removeAttribute("aria-current");
+      });
+      const rail = railsList.find(r => r.key === key);
+      if (rail) setActiveRail(rail);
     });
     navEl.appendChild(pill);
   });
@@ -3232,6 +3299,9 @@ const Hist = (() => {
   function goTo(id){                                 // lleva la vista al carril y centra horizontalmente la obra elegida
     const card = CARD_BY_ID.get(id);
     if (!card || card.hidden) return;
+    hydrateCard(card);
+    probeCover(card);
+    card.classList.remove("is-far");
     requestAnimationFrame(() => {
       card._rail.scroller.dispatchEvent(new Event("vestigios:manual"));
       const r = card.getBoundingClientRect(), top = ($(".topbar") || {}).offsetHeight || 80;
@@ -3434,6 +3504,7 @@ function sanitize(s){
 function mergeRemote(remote){
   let n = 0;
   Object.entries(remote || {}).forEach(([id, s]) => {
+    if (id === "__proto__" || id === "constructor" || id === "prototype") return;
     const clean = sanitize(s);
     if (!Object.keys(clean).length) return;
     const cur = STATE[id];
@@ -3494,7 +3565,7 @@ function fillEditor(){
 }
 
 function openEditor(card){
-  if (loginOpen) return;
+  if (loginOpen || $("#editor").open) return;
   edCard = card;
   edDirty = false;
   probeCover(card);
@@ -3510,12 +3581,20 @@ function setupEditor(){
   const cur  = () => view(item());
 
   ed.addEventListener("close", () => {
+    if (ed.open) return;
     modalOpen = false;
     document.body.classList.remove("is-modal");
+    const closedCard = edCard;
+    if (closedCard && edDirty) applyFilters(true);
     Drift.kick();
-    if (edCard){
-      if (!edCard.hidden) edCard.focus({ preventScroll: true });
-      if (edDirty) applyFilters(true);
+    if (closedCard){
+      if (!closedCard.hidden){
+        closedCard.focus({ preventScroll: true });
+      } else {
+        const fallbackCard = closedCard._rail.scroller.querySelector('.card[tabindex="0"]:not([hidden])')
+          || document.querySelector('.card[tabindex="0"]:not([hidden])');
+        if (fallbackCard) fallbackCard.focus({ preventScroll: true });
+      }
     }
   });
   ed.addEventListener("click", (e) => { if (e.target === ed) ed.close(); });   // clic en el fondo
@@ -3524,12 +3603,14 @@ function setupEditor(){
   const setStatus = (s) => { patch(item(), { status: s }); $("#edStatus").value = s; };
 
   $("#edStatus").addEventListener("change", (e) => {
-    patch(item(), { status: e.target.value });
+    const nextStatus = e.target.value;
+    const changes = { status: nextStatus };
     const total = totalOf(cur());
-    if (e.target.value === "Completado" && total && capOf(cur()) < total){      // completado = al día con el total
-      patch(item(), { cap: total });
+    if (nextStatus === "Completado" && total && capOf(cur()) < total){      // completado = al día con el total
+      changes.cap = total;
       $("#edCap").value = total;
     }
+    patch(item(), changes);
     fillMeta();
   });
 
@@ -3609,26 +3690,75 @@ function setupEditor(){
 
 let activeLayer = "A";
 let currentBackdrop = null;
+let backdropReq = 0;
 let activeRail = null;
+
+function drawBlurredBackdrop(canvas, img){
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const cw = canvas.width, ch = canvas.height;
+  const iw = img.naturalWidth || img.width || cw;
+  const ih = img.naturalHeight || img.height || ch;
+  const scale = Math.max(cw / iw, ch / ih);
+  const dw = iw * scale, dh = ih * scale;
+  const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+  ctx.save();
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.filter = "blur(8px) saturate(0.88) brightness(0.5)";
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+  return true;
+}
 
 function setBackdrop(url){
   if (!url || url === currentBackdrop) return;
   currentBackdrop = url;
+  const reqId = ++backdropReq;
   const incoming = activeLayer === "A" ? backdropB : backdropA;
   const outgoing = activeLayer === "A" ? backdropA : backdropB;
 
-  incoming.style.backgroundImage = `url("${String(url).replace(/"/g, "%22")}")`;
-  requestAnimationFrame(() => {
-    incoming.classList.add("is-active");
-    outgoing.classList.remove("is-active");
-  });
-  activeLayer = activeLayer === "A" ? "B" : "A";
+  const swap = () => {
+    if (reqId !== backdropReq) return;
+    requestAnimationFrame(() => {
+      if (reqId !== backdropReq) return;
+      incoming.classList.add("is-active");
+      outgoing.classList.remove("is-active");
+    });
+    activeLayer = activeLayer === "A" ? "B" : "A";
+  };
+
+  const fallback = () => {
+    if (reqId !== backdropReq) return;
+    const ctx = incoming.getContext && incoming.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, incoming.width, incoming.height);
+    incoming.classList.add("is-fallback");
+    incoming.style.backgroundImage = `url("${String(url).replace(/"/g, "%22")}")`;
+    swap();
+  };
+
+  const img = new Image();
+  if (/^https?:/i.test(url)) img.crossOrigin = "anonymous";
+  img.decoding = "async";
+  img.onload = () => {
+    if (reqId !== backdropReq) return;
+    try{
+      incoming.classList.remove("is-fallback");
+      incoming.style.backgroundImage = "";
+      if (drawBlurredBackdrop(incoming, img)) swap();
+      else fallback();
+    }catch(_){
+      fallback();
+    }
+  };
+  img.onerror = fallback;
+  img.src = url;
 }
 
 function setActiveRail(rail){
   if (!rail || activeRail === rail) return;
   activeRail = rail;
   if (rail.focusedImg) setBackdrop(rail.focusedImg);
+  Drift.kick();
 }
 
 /* Parallax delegado por riel (solo dispositivos con cursor preciso, throttled a rAF) */
@@ -3646,7 +3776,9 @@ function attachRailParallax(scroller){
 
   function apply(){
     rafId = 0;
-    if (!curMedia || !curImg || !curRect || !curRect.width || !curRect.height) return;
+    if (!curMedia || !curImg || !curMedia.isConnected){ resetCard(); return; }
+    if (!curRect) curRect = curMedia.getBoundingClientRect();
+    if (!curRect.width || !curRect.height) return;
     const px = (lastX - curRect.left) / curRect.width - 0.5;
     const py = (lastY - curRect.top) / curRect.height - 0.5;
     curImg.style.setProperty("--px", `${(-px * 12).toFixed(1)}px`);
@@ -3678,7 +3810,7 @@ function attachRailParallax(scroller){
     resetCard();
   }, { passive: true });
 
-  scroller.addEventListener("scroll", () => { curRect = null; if (curMedia) curRect = curMedia.getBoundingClientRect(); }, { passive: true });
+  scroller.addEventListener("scroll", () => { curRect = null; }, { passive: true });
 }
 
 /* Coordinador único de deriva automática: 0 rAF cuando la pestaña está oculta, hay modal o todos los rieles están pausados */
@@ -3763,7 +3895,12 @@ function setupRail(rail, index){
     const dist = Math.abs(center - m.mid);
     const far = dist > half * 2.4;
     if (far !== m.far){ m.c.classList.toggle("is-far", far); m.far = far; }
-    if (rail.near && !m.c._probed && dist < half * 1.5) probeCover(m.c);
+    if (!far){
+      if (!m.c._hydrated) hydrateCard(m.c);
+      if (rail.near && !m.c._probed && dist < half * 1.5) probeCover(m.c);
+    } else if (dist > half * 4.0 && m.c._hydrated){
+      dehydrateCard(m.c);
+    }
 
     const raw = Math.max(0, 1 - dist / half);
     const norm = Math.round(raw * 100) / 100;
@@ -3771,7 +3908,7 @@ function setupRail(rail, index){
       m.c.style.setProperty("--focus", norm.toFixed(2));
       m.f = norm;
     }
-    if (!far || norm > 0) nextActive.add(idx);
+    if (!far || norm > 0 || m.c._hydrated) nextActive.add(idx);
     return raw;
   }
 
@@ -3821,7 +3958,7 @@ function setupRail(rail, index){
     if (!roving || roving.hidden){
       if (roving) roving.tabIndex = -1;
       roving = vis[0] || null;
-      if (roving) roving.tabIndex = 0;
+      if (roving){ roving.tabIndex = 0; hydrateCard(roving); }
     }
     measure();
     update();
@@ -3866,6 +4003,7 @@ function setupRail(rail, index){
     const next = vis[vis.indexOf(c) + (e.key === "ArrowRight" ? 1 : -1)];
     if (!next) return;
     e.preventDefault();
+    hydrateCard(next);
     next.focus({ preventScroll: true });
     next.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   });
@@ -3876,22 +4014,22 @@ function setupRail(rail, index){
 
   scroller.addEventListener("pointerenter", () => setActiveRail(rail));
 
-  /* --- entrada escalonada: solo las primeras 14 tarjetas animan transición; el resto entra al instante --- */
+  /* --- entrada escalonada: solo las primeras 14 tarjetas visibles animan transición; el resto entra al instante --- */
   const reveal = new IntersectionObserver((entries) => {
     if (!entries.some(e => e.isIntersecting)) return;
-    const staggerCount = Math.min(cards.length, 14);
+    const visibleSet = new Set(vis.slice(0, 14));
+    let idx = 0;
     for (let i = 0; i < cards.length; i++){
       const card = cards[i];
-      if (i < staggerCount){
-        const delay = i * 45;
-        card.classList.add("is-entering");
-        card.style.transitionDelay = `${delay}ms`;
-        requestAnimationFrame(() => card.style.setProperty("--enter", 1));
-        setTimeout(() => { card.style.transitionDelay = ""; card.classList.remove("is-entering"); }, 420 + delay);
-      } else {
-        card.style.setProperty("--enter", 1);
-      }
+      if (!visibleSet.has(card)) card.style.setProperty("--enter", 1);
     }
+    vis.slice(0, 14).forEach((card) => {
+      const delay = (idx++) * 45;
+      card.classList.add("is-entering");
+      card.style.transitionDelay = `${delay}ms`;
+      requestAnimationFrame(() => card.style.setProperty("--enter", 1));
+      setTimeout(() => { card.style.transitionDelay = ""; card.classList.remove("is-entering"); }, 420 + delay);
+    });
     reveal.disconnect();
   }, { threshold: 0.1 });
   reveal.observe(section);
@@ -3949,7 +4087,7 @@ function setupRail(rail, index){
 
   snap(false);
 
-  const isHardPaused = () => resetting || section.hidden || state.hover || state.touch || state.focus || !state.visible;
+  const isHardPaused = () => resetting || section.hidden || rail !== activeRail || state.hover || state.touch || state.focus || !state.visible;
 
   Drift.add({
     resetClock(){ last = null; },
@@ -4191,7 +4329,9 @@ el.form.addEventListener("submit", async (e) => {
   const email = el.email.value.trim();
   const pass  = el.pass.value;
   if (!email) return setMsg("Escribe tu correo.", "error");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg("El correo no tiene un formato válido.", "error");
   if (MODES[mode].pass && !pass) return setMsg("Escribe tu contraseña.", "error");
+  if (mode === "signup" && pass.length < 6) return setMsg("La contraseña debe tener al menos 6 caracteres.", "error");
 
   busy(true); setMsg();
   try{
@@ -4258,7 +4398,14 @@ function renderAuth(user){
   out.className = "authbtn";
   out.textContent = "Salir";
   out.addEventListener("click", async () => {
-    try{ await fb.A.signOut(fb.auth); }catch(err){ console.error("[VESTIGIOS] signOut:", err); }
+    out.disabled = true;
+    try{
+      await Cloud.flush();
+      await fb.A.signOut(fb.auth);
+    }catch(err){
+      console.error("[VESTIGIOS] signOut:", err);
+      out.disabled = false;
+    }
   });
 
   el.box.append(avatar, name, out);
@@ -4390,7 +4537,7 @@ const Cloud = (() => {
     clearTimeout(timer);
     timer = setTimeout(push, 700);
   });
-  const flushCloud = () => { clearTimeout(timer); push(); clearTimeout(hTimer); pushHist(); };
+  const flushCloud = () => { clearTimeout(timer); clearTimeout(hTimer); return Promise.allSettled([push(), pushHist()]); };
   window.addEventListener("pagehide", flushCloud);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flushCloud(); });
   window.addEventListener("online", () => { if (ref && uid){ push(); pushHist(); } });
@@ -4400,7 +4547,7 @@ const Cloud = (() => {
     hTimer = setTimeout(pushHist, 700);
   });
 
-  return { setUser };
+  return { setUser, flush: flushCloud };
 })();
 
 /* ---------- arranque ---------- */
