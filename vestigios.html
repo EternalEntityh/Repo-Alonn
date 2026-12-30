@@ -1015,7 +1015,7 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 }
 
 @media (max-width: 860px){
-  :root{ --card-w: 184px; --gap-xl: 44px; --gap-l: 28px; }
+  :root{ --card-w: 204px; --gap-xl: 44px; --gap-l: 28px; }
   .chips{ flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chips::-webkit-scrollbar{ display: none; }
   .searchwrap{ max-width: none; }
@@ -1023,7 +1023,7 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   .topbar__nav{ order: 3; flex: 1 0 100%; }   /* antes: flex:1 ignoraba el 100% y el nav quedaba aplastado en una sola fila */
   .topbar__stats{ order: 2; margin-left: auto; }
   .authbox{ order: 2; }
-  .card__title{ font-size: 13px; }
+  .card__title{ font-size: 13.5px; }
   .navpill, .chip, .authbtn{ min-height: 36px; }
   .editor__close{ width: 36px; height: 36px; }
 
@@ -1031,17 +1031,21 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
 }
 
 @media (max-width: 600px){
-  :root{ --card-w: 176px; }
-  .card{ padding-left: 10px; min-height: calc((var(--card-w) - 10px) * 1.5 + 46px); }
+  :root{ --card-w: clamp(192px, 56vw, 238px); }
+  .card{ padding-left: 10px; min-height: calc((var(--card-w) - 10px) * 1.5 + 50px); }
+  .card.is-far:not([tabindex="0"]){
+    contain-intrinsic-size: var(--card-w) calc((var(--card-w) - 10px) * 1.5 + 50px);
+  }
   .rail__scroller{
-    gap: 16px;
-    padding: 20px 16px 28px;
-    scroll-padding-inline: 16px;
+    gap: 18px;
+    padding: 24px calc((100% - var(--card-w)) / 2) 34px;
+    scroll-padding-inline: calc((100% - var(--card-w)) / 2);
   }
   .rail__head{ padding-inline: 16px; }
   .toolbar{ padding-inline: 16px; }
-  .card__title{ font-size: 13px; margin-top: 10px; }
-  .card__sub{ font-size: 10.5px; }
+  .hist{ max-width: calc(100vw - 32px); }
+  .card__title{ font-size: 14px; margin-top: 11px; }
+  .card__sub{ font-size: 11px; }
 }
 
 @media (max-width: 520px){
@@ -1056,12 +1060,8 @@ select.field-input{ cursor: pointer; padding-right: 8px; }
   .authbox__name{ display: none; }
 }
 
-@media (max-width: 414px){
-  :root{ --card-w: 168px; }
-}
-
 @media (max-width: 360px){
-  :root{ --card-w: 158px; }
+  :root{ --card-w: clamp(184px, 56vw, 204px); }
   .rail__scroller{ gap: 14px; }
 }
 
@@ -3939,7 +3939,8 @@ function setupRail(rail, index){
     }
     activeIndices = nextActive;
 
-    if (best && bestVal > 0.72){
+    const maxSc = scroller.scrollWidth - scroller.clientWidth;
+    if (best && (bestVal > 0.72 || scroller.scrollLeft <= 2 || (maxSc > 0 && scroller.scrollLeft >= maxSc - 2))){
       if (rail.focusCard !== best){
         if (rail.focusCard) rail.focusCard.classList.remove("is-focus");
         best.classList.add("is-focus");
@@ -4012,7 +4013,7 @@ function setupRail(rail, index){
     if (c) openEditor(c);
   });
 
-  scroller.addEventListener("pointerenter", () => setActiveRail(rail));
+  scroller.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setActiveRail(rail); });
 
   /* --- entrada escalonada: solo las primeras 14 tarjetas visibles animan transición; el resto entra al instante --- */
   const reveal = new IntersectionObserver((entries) => {
@@ -4051,8 +4052,8 @@ function setupRail(rail, index){
   };
 
   scroller.addEventListener("vestigios:manual", () => { cancelReset(); state.until = performance.now() + 3000; last = null; });
-  scroller.addEventListener("pointerenter", () => { state.hover = true; last = null; });
-  scroller.addEventListener("pointerleave", () => { state.hover = false; Drift.kick(); });
+  scroller.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse"){ state.hover = true; last = null; } });
+  scroller.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse"){ state.hover = false; Drift.kick(); } });
   scroller.addEventListener("touchstart", () => {
     clearTimeout(touchTimer);
     cancelReset();
